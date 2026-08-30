@@ -1,6 +1,6 @@
 import Foundation
 
-struct ChessBoardSquare: Identifiable, Hashable {
+nonisolated struct ChessBoardSquare: Identifiable, Hashable, Sendable {
     let position: ChessPosition
     var piece: ChessPiece?
 
@@ -9,76 +9,52 @@ struct ChessBoardSquare: Identifiable, Hashable {
     }
 }
 
-struct ChessBoardState {
-    private(set) var squares: [ChessBoardSquare]
+nonisolated struct ChessBoardState: Hashable, Sendable {
+    private(set) var board: ChessBoard
 
     init() {
-        self.init(pieceMap: [:])
+        self.init(board: ChessBoard())
+    }
+
+    init(board: ChessBoard) {
+        self.board = board
     }
 
     init(pieceMap: [ChessPosition: ChessPiece]) {
-        squares = ChessPosition.allBoardPositions.map { position in
-            ChessBoardSquare(position: position, piece: pieceMap[position])
-        }
+        self.init(board: ChessBoard(pieceMap: pieceMap))
     }
 
     static func standardSetup() -> ChessBoardState {
-        var pieceMap: [ChessPosition: ChessPiece] = [:]
+        ChessBoardState(board: .standardSetup())
+    }
 
-        let backRank: [ChessPieceType] = [
-            .rook, .knight, .bishop, .queen,
-            .king, .bishop, .knight, .rook,
-        ]
-
-        for file in 0..<ChessPosition.boardDimension {
-            pieceMap[ChessPosition(file: file, rank: 0)] = ChessPiece(type: backRank[file], color: .white)
-            pieceMap[ChessPosition(file: file, rank: 1)] = ChessPiece(type: .pawn, color: .white)
-            pieceMap[ChessPosition(file: file, rank: 6)] = ChessPiece(type: .pawn, color: .black)
-            pieceMap[ChessPosition(file: file, rank: 7)] = ChessPiece(type: backRank[file], color: .black)
+    var squares: [ChessBoardSquare] {
+        ChessPosition.allBoardPositions.map { position in
+            ChessBoardSquare(position: position, piece: board.piece(at: position))
         }
-
-        return ChessBoardState(pieceMap: pieceMap)
     }
 
     var squareCount: Int {
-        squares.count
+        ChessPosition.squareCount
     }
 
     var occupiedSquareCount: Int {
-        squares.filter { $0.piece != nil }.count
+        board.occupiedCount
     }
 
     func square(at position: ChessPosition) -> ChessBoardSquare? {
-        squares.first { $0.position == position }
+        guard position.isWithinBoard else {
+            return nil
+        }
+
+        return ChessBoardSquare(position: position, piece: board.piece(at: position))
     }
 
     func piece(at position: ChessPosition) -> ChessPiece? {
-        square(at: position)?.piece
+        board.piece(at: position)
     }
 
     func pieceMap() -> [ChessPosition: ChessPiece] {
-        squares.reduce(into: [:]) { result, square in
-            guard let piece = square.piece else { return }
-            result[square.position] = piece
-        }
-    }
-
-    mutating func movePiece(from source: ChessPosition, to destination: ChessPosition) {
-        guard source != destination,
-              let piece = piece(at: source)
-        else {
-            return
-        }
-
-        setPiece(nil, at: source)
-        setPiece(piece, at: destination)
-    }
-
-    private mutating func setPiece(_ piece: ChessPiece?, at position: ChessPosition) {
-        guard let index = squares.firstIndex(where: { $0.position == position }) else {
-            return
-        }
-
-        squares[index].piece = piece
+        board.pieceMap()
     }
 }
