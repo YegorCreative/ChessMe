@@ -4,6 +4,7 @@ struct TwoPlayerSetupView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var mode: PlayMode = .passAndPlay
     @State private var orientation: BoardOrientationPreference = .flipEachTurn
+    @State private var timeControl: TimeControl?
 
     var body: some View {
         ZStack {
@@ -63,7 +64,9 @@ struct TwoPlayerSetupView: View {
                         }
                     }
 
-                    NavigationLink(destination: GameView(configuration: selectedConfiguration)) {
+                    TimeControlPicker(selection: $timeControl)
+
+                NewGameLink(configuration: selectedConfiguration) {
                         Text(mode == .table ? "Sit down to play" : "Start Pass & Play")
                             .font(.headline)
                             .frame(maxWidth: .infinity)
@@ -79,6 +82,7 @@ struct TwoPlayerSetupView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .chessNavigationStyle()
         .onAppear {
             if prefersTableFirst {
                 mode = .table
@@ -123,15 +127,17 @@ struct TwoPlayerSetupView: View {
     }
 
     private var selectedConfiguration: PlayConfiguration {
+        var configuration: PlayConfiguration
         switch mode {
         case .table:
-            return .table
+            configuration = .table
         case .passAndPlay:
-            var configuration = PlayConfiguration.passAndPlay
+            configuration = .passAndPlay
             configuration.orientation = orientation
-            return configuration
         case .vsComputer:
-            return .passAndPlay
+            configuration = .passAndPlay
         }
+        configuration.timeControl = timeControl
+        return configuration
     }
 }

@@ -17,7 +17,7 @@ struct PromotionPickerView: View {
                     } label: {
                         VStack(spacing: 4) {
                             ChessPieceView(type: type, color: color)
-                                .frame(width: 36, height: 46)
+                                .frame(width: 46, height: 46)
                             Text(type.displayName)
                                 .font(.caption2.weight(.semibold))
                                 .chessPrimaryText()

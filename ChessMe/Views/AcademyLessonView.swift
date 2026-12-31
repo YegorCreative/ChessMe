@@ -44,6 +44,7 @@ private struct AcademyLessonBoard: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .chessNavigationStyle()
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Text(lesson.title)

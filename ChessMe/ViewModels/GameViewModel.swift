@@ -21,9 +21,27 @@ final class GameViewModel: ObservableObject {
     @Published private(set) var game: ChessGame
     @Published private(set) var selectedPosition: ChessPosition?
     @Published private(set) var pendingPromotion: PendingPromotion?
-    @Published private(set) var orientationPreference: BoardOrientationPreference
+    @Published private(set) var orientationPreference: BoardOrientationPreference {
+        didSet {
+            if oldValue != orientationPreference { onStateChange?() }
+        }
+    }
     @Published private(set) var isComputerThinking = false
-    @Published var boardFlipped = false
+    @Published var boardFlipped = false {
+        didSet {
+            if oldValue != boardFlipped { onStateChange?() }
+        }
+    }
+    @Published private(set) var clock: ChessClock?
+    @Published private(set) var isClockPaused = false
+
+    var onStateChange: (() -> Void)?
+    private let clockNow: () -> TimeInterval
+    private var clockLastTick: TimeInterval?
+    private var clockTask: Task<Void, Never>?
+    private var clockScreenActive = false
+    private var clockAutomatic = true
+    private var lastClockSave: TimeInterval = 0
 
     let configuration: PlayConfiguration
     private let engine: ChessEngine
@@ -146,6 +164,7 @@ final class GameViewModel: ObservableObject {
 
     var canInteractWithBoard: Bool {
         game.isActive
+            && !isClockPaused
             && pendingPromotion == nil
             && game.pendingDrawOfferFrom == nil
             && !isComputerThinking
@@ -165,7 +184,13 @@ final class GameViewModel: ObservableObject {
     }
 
     var canUndo: Bool {
-        !game.playedMoves.isEmpty && pendingPromotion == nil && game.pendingDrawOfferFrom == nil
+        switch game.status {
+        case .timeout, .drawByTimeoutInsufficientMaterial:
+            return false
+        default:
+            return !isClockPaused && !game.playedMoves.isEmpty
+                && pendingPromotion == nil && game.pendingDrawOfferFrom == nil
+        }
     }
 
     var canResign: Bool {
@@ -195,9 +220,12 @@ final class GameViewModel: ObservableObject {
     init(
         game: ChessGame = ChessGame(),
         configuration: PlayConfiguration = .passAndPlay,
-        engine: ChessEngine = ChessEngine()
+        engine: ChessEngine = ChessEngine(),
+        now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     ) {
         self.game = game
+        self.clockNow = now
+        self.clock = configuration.timeControl.map { ChessClock(control: $0, active: game.currentTurn) }
         self.configuration = configuration
         self.orientationPreference = configuration.orientation
         self.engine = engine
@@ -268,6 +296,7 @@ final class GameViewModel: ObservableObject {
     }
 
     func undo() {
+        updateClock()
         guard canUndo else {
             return
         }
@@ -288,10 +317,14 @@ final class GameViewModel: ObservableObject {
         var updated = game
         updated.takeBack(plies: plies, using: engine)
         game = updated
+        clock?.setActive(updated.currentTurn)
+        refreshClockRunning()
+        onStateChange?()
         scheduleComputerTurnIfNeeded()
     }
 
     func resign() {
+        updateClock()
         guard canResign else {
             return
         }
@@ -303,6 +336,8 @@ final class GameViewModel: ObservableObject {
         selectedPosition = nil
         computerJobID = UUID()
         isComputerThinking = false
+        refreshClockRunning()
+        onStateChange?()
     }
 
     func offerDraw() {
@@ -314,22 +349,32 @@ final class GameViewModel: ObservableObject {
         updated.offerDraw(from: game.currentTurn)
         game = updated
         selectedPosition = nil
+        onStateChange?()
         scheduleComputerDrawResponseIfNeeded()
     }
 
     func acceptDraw() {
+        updateClock()
         var updated = game
         updated.acceptDraw()
         game = updated
+        refreshClockRunning()
+        onStateChange?()
     }
 
     func declineDraw() {
         var updated = game
         updated.declineDraw()
         game = updated
+        onStateChange?()
     }
 
     func startNewGame() {
+        stopClock()
+        savedGameID = UUID()
+        hasSavedGame = false
+        clock = configuration.timeControl.map { ChessClock(control: $0, active: .white) }
+        isClockPaused = false
         computerJobID = UUID()
         isComputerThinking = false
         game = ChessGame()
@@ -337,6 +382,7 @@ final class GameViewModel: ObservableObject {
         pendingPromotion = nil
         orientationPreference = configuration.orientation
         boardFlipped = configuration.orientation == .blackFixed
+        refreshClockRunning()
         beginIfNeeded()
     }
 
@@ -358,7 +404,11 @@ final class GameViewModel: ObservableObject {
     }
 
     func beginIfNeeded() {
+        guard !persistenceDetached, !isComputerThinking else { return }
         scheduleComputerTurnIfNeeded()
+        if game.pendingDrawOfferFrom != nil {
+            scheduleComputerDrawResponseIfNeeded()
+        }
     }
 
     func selectIfOwnPiece(at position: ChessPosition) {
@@ -409,12 +459,244 @@ final class GameViewModel: ObservableObject {
     }
 
     private func apply(_ move: Move) {
+        updateClock()
+        guard game.isActive, engine.isLegal(move, in: game.state) else { return }
+
+        // Don't let a manually paused game advance through a pending promotion.
+        if isClockPaused && isHumanTurn { return }
+
         var updated = game
         updated.play(move, using: engine)
         game = updated
+        clock?.completeMove(next: updated.currentTurn, addIncrement: updated.isActive)
+        refreshClockRunning()
         selectedPosition = nil
         pendingPromotion = nil
+        onStateChange?()
         scheduleComputerTurnIfNeeded()
+    }
+
+    var isClockRunning: Bool { clockLastTick != nil }
+
+    func activateClock(automatic: Bool = true) {
+        clockScreenActive = true
+        clockAutomatic = automatic
+        refreshClockRunning()
+    }
+
+    func suspendClock() {
+        updateClock()
+        clockScreenActive = false
+        stopClock()
+        if clock != nil { onStateChange?() }
+    }
+
+    func toggleClockPause() {
+        guard clock != nil, game.isActive else { return }
+        updateClock()
+        guard game.isActive else { return }
+        isClockPaused.toggle()
+        selectedPosition = nil
+        refreshClockRunning()
+        onStateChange?()
+    }
+
+    func updateClock() {
+        guard let last = clockLastTick, var current = clock else { return }
+        let now = clockNow()
+        clockLastTick = now
+        current.advance(by: now - last)
+        if current != clock {
+            clock = current
+        }
+        if let flagged = current.flagged, game.isActive {
+            var updated = game
+            updated.flag(color: flagged, using: engine)
+            game = updated
+            selectedPosition = nil
+            pendingPromotion = nil
+            computerJobID = UUID()
+            isComputerThinking = false
+            stopClock()
+            onStateChange?()
+        } else if now - lastClockSave >= 5 {
+            lastClockSave = now
+            if clock != nil { onPeriodicSave?() }
+        }
+    }
+
+    private func refreshClockRunning() {
+        guard clock != nil, game.isActive, clockScreenActive, !isClockPaused else {
+            stopClock()
+            return
+        }
+        if clockLastTick == nil {
+            let now = clockNow()
+            clockLastTick = now
+            lastClockSave = now
+        }
+        guard clockAutomatic, clockTask == nil else { return }
+        clockTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .milliseconds(100))
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, let self else { return }
+                self.updateClock()
+            }
+        }
+    }
+
+    private func stopClock() {
+        clockLastTick = nil
+        clockTask?.cancel()
+        clockTask = nil
+    }
+
+    var onPeriodicSave: (() -> Void)?
+    private(set) var savedGameID = UUID()
+    var hasSavedGame = false
+
+    func restoreClock(_ saved: ChessClock?, gameID: UUID) {
+        stopClock()
+        clock = saved
+        clock?.setActive(game.currentTurn)
+        savedGameID = gameID
+        hasSavedGame = true
+        refreshClockRunning()
+    }
+
+    func replaceWithRemoteGame(_ savedGame: ChessGame, clock savedClock: ChessClock?,
+                               orientation: BoardOrientationPreference, flipped: Bool) {
+        stopClock()
+        computerJobID = UUID()
+        isComputerThinking = false
+        game = savedGame
+        selectedPosition = nil
+        pendingPromotion = nil
+        orientationPreference = orientation
+        boardFlipped = flipped
+        clock = savedClock
+        clock?.setActive(savedGame.currentTurn)
+        refreshClockRunning()
+        beginIfNeeded()
+    }
+
+    deinit {
+        clockTask?.cancel()
+    }
+
+
+    private var savedStore: SavedGamesStore?
+    private weak var savedPreferences: AppPreferences?
+    private var applyingSavedState = false
+    private var persistenceDetached = false
+
+    func restoreSavedSettings(orientation: BoardOrientationPreference, flipped: Bool) {
+        orientationPreference = orientation
+        boardFlipped = flipped
+    }
+
+    func attachPersistence(
+        store: SavedGamesStore,
+        preferences: AppPreferences,
+        restoring: Bool
+    ) {
+        guard savedStore == nil else { return }
+        savedStore = store
+        savedPreferences = preferences
+        store.claim(self)
+
+        if restoring, let saved = store.game(id: savedGameID) {
+            restoreAppearance(saved)
+        }
+        onStateChange = { [weak self] in
+            self?.saveCurrentGame(periodic: false)
+        }
+        onPeriodicSave = { [weak self] in
+            self?.saveCurrentGame(periodic: true)
+        }
+    }
+
+    func detachPersistence() {
+        persistenceDetached = true
+        onStateChange = nil
+        onPeriodicSave = nil
+        suspendClock()
+        computerJobID = UUID()
+        isComputerThinking = false
+    }
+
+    func saveCurrentGame(periodic: Bool = false) {
+        guard !applyingSavedState, !persistenceDetached,
+              let store = savedStore, let preferences = savedPreferences else { return }
+
+        if !hasSavedGame {
+            let consumedTime: Bool
+            if let clock {
+                consumedTime = clock.white != clock.control.initialSeconds
+                    || clock.black != clock.control.initialSeconds
+            } else {
+                consumedTime = false
+            }
+            guard !game.playedMoves.isEmpty || consumedTime else { return }
+        }
+
+        let saved = SavedGame(
+            id: savedGameID,
+            initialFEN: ChessFEN.encode(game.initialState),
+            fen: ChessFEN.encode(game.state),
+            moves: game.playedMoves.map { $0.move.uci },
+            mode: configuration.mode.rawValue,
+            computerStrength: configuration.computerStrength.rawValue,
+            humanColor: configuration.humanColor,
+            orientation: orientationPreference.rawValue,
+            boardFlipped: boardFlipped,
+            timeControl: configuration.timeControl,
+            clock: clock,
+            pieceTheme: preferences.pieceTheme.rawValue,
+            boardTheme: preferences.boardTheme.rawValue,
+            status: game.status,
+            pendingDrawOffer: game.pendingDrawOfferFrom,
+            updatedAt: 0
+        )
+        hasSavedGame = true
+        store.save(saved, deferCloud: periodic)
+    }
+
+    func saveCurrentClockSnapshot() {
+        updateClock()
+        saveCurrentGame()
+    }
+
+    func receiveSavedGames() {
+        guard !persistenceDetached, hasSavedGame,
+              let saved = savedStore?.game(id: savedGameID),
+              let restored = saved.restoredGame() else { return }
+        applyingSavedState = true
+        let orientation = BoardOrientationPreference(rawValue: saved.orientation) ?? configuration.orientation
+        replaceWithRemoteGame(
+            restored,
+            clock: saved.clock,
+            orientation: orientation,
+            flipped: saved.boardFlipped
+        )
+        restoreAppearance(saved)
+        applyingSavedState = false
+    }
+
+    private func restoreAppearance(_ saved: SavedGame) {
+        guard let preferences = savedPreferences else { return }
+        let piece = PieceTheme.migrated(from: saved.pieceTheme)
+        let board = BoardTheme.migrated(from: saved.boardTheme) ?? piece.defaultBoardTheme
+        if preferences.pieceTheme != piece {
+            preferences.pieceTheme = piece
+        }
+        if preferences.boardTheme != board {
+            preferences.boardTheme = board
+        }
     }
 
     private func scheduleComputerDrawResponseIfNeeded() {

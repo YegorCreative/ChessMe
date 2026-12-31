@@ -2,15 +2,22 @@ import SwiftUI
 
 struct BoardSquareView: View {
     let square: BoardSquareDisplayModel
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) private var environmentScheme
+    @Environment(\.chessSystemScheme) private var systemScheme
+    private var colorScheme: ColorScheme { systemScheme ?? environmentScheme }
+    @Environment(\.boardTheme) private var boardTheme
     @Environment(\.chessHighContrast) private var highContrast
 
     var body: some View {
         ZStack {
             Rectangle()
                 .fill(square.isLightSquare
-                    ? ChessTheme.lightSquare(for: colorScheme, highContrast: highContrast)
-                    : ChessTheme.darkSquare(for: colorScheme, highContrast: highContrast))
+                    ? ChessTheme.lightSquare(for: colorScheme, boardTheme: boardTheme, highContrast: highContrast)
+                    : ChessTheme.darkSquare(for: colorScheme, boardTheme: boardTheme, highContrast: highContrast))
+
+            if !highContrast {
+                boardSurfaceAccent
+            }
 
             if square.isLastMove {
                 Rectangle()
@@ -19,7 +26,7 @@ struct BoardSquareView: View {
 
             if square.isGuideHighlight {
                 Rectangle()
-                    .fill(ChessTheme.accent.opacity(square.isLightSquare ? 0.12 : 0.16))
+                    .fill(ChessTheme.boardAccent.opacity(square.isLightSquare ? 0.12 : 0.16))
             }
 
             if square.isCheckedKing {
@@ -29,7 +36,7 @@ struct BoardSquareView: View {
 
             if square.isSelected {
                 Rectangle()
-                    .strokeBorder(ChessTheme.accent, lineWidth: 2.2)
+                    .strokeBorder(ChessTheme.boardAccent, lineWidth: 2.2)
                     .padding(1.5)
                     .allowsHitTesting(false)
             }
@@ -53,7 +60,44 @@ struct BoardSquareView: View {
         .accessibilityAddTraits(.isButton)
     }
 
+    @ViewBuilder
+    private var boardSurfaceAccent: some View {
+        switch boardTheme {
+        case .ceramic:
+            Rectangle()
+                .strokeBorder(Color.white.opacity(square.isLightSquare ? 0.35 : 0.08), lineWidth: 0.5)
+                .allowsHitTesting(false)
+        case .sculptural:
+            LinearGradient(
+                colors: [Color.white.opacity(0.08), .clear, Color.black.opacity(0.10)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .allowsHitTesting(false)
+        case .filigree:
+            LinearGradient(
+                colors: [
+                    Color.white.opacity(square.isLightSquare ? 0.14 : 0.06),
+                    .clear,
+                    Color(red: 0.36, green: 0.28, blue: 0.20).opacity(square.isLightSquare ? 0.05 : 0.10),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .allowsHitTesting(false)
+        case .lowPoly:
+            LinearGradient(
+                colors: [Color.white.opacity(0.04), Color.black.opacity(0.05)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .allowsHitTesting(false)
+        case .classic, .toyFriends:
+            EmptyView()
+        }
+    }
+
     private var dotColor: Color {
-        ChessTheme.accent.opacity(square.isLightSquare ? 0.72 : 0.88)
+        ChessTheme.boardAccent.opacity(square.isLightSquare ? 0.72 : 0.88)
     }
 }

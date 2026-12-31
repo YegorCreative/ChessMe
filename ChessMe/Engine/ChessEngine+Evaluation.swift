@@ -1,6 +1,6 @@
 import Foundation
 
-extension ChessEngine {
+nonisolated extension ChessEngine {
     /// Fifty full moves without a capture or pawn move. ChessMe treats this as an
     /// automatic draw at 100 half-moves so local pass-and-play does not require a claim.
     static let fiftyMoveHalfmoveThreshold = 100

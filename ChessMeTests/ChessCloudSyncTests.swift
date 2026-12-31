@@ -48,7 +48,7 @@ struct ChessCloudSyncTests {
         let sync = ChessCloudSync(progress: progress, preferences: preferences, cloud: cloud)
 
         progress.markCompleted("queen")
-        preferences.pieceTheme = .royal
+        preferences.pieceTheme = .ceramic
         _ = sync
 
         let otherProgress = AcademyProgressStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
@@ -56,7 +56,23 @@ struct ChessCloudSyncTests {
         _ = ChessCloudSync(progress: otherProgress, preferences: otherPreferences, cloud: cloud)
 
         #expect(otherProgress.isCompleted("queen"))
-        #expect(otherPreferences.pieceTheme == .royal)
+        #expect(otherPreferences.pieceTheme == .ceramic)
+        #expect(otherPreferences.boardTheme == .ceramic)
+    }
+
+    @Test func legacyCloudPieceThemeMigratesToClassic() {
+        let cloud = MemoryCloud()
+        var saved = sample(completed: [], step: [:], revision: 40)
+        saved.pieceTheme = "royal"
+        saved.boardTheme = nil
+        cloud.save(saved)
+
+        let progress = AcademyProgressStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        let preferences = AppPreferences(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        _ = ChessCloudSync(progress: progress, preferences: preferences, cloud: cloud)
+
+        #expect(preferences.pieceTheme == .classic)
+        #expect(preferences.boardTheme == .classic)
     }
 
     private func sample(
@@ -75,6 +91,7 @@ struct ChessCloudSyncTests {
             hapticsEnabled: true,
             reduceMotion: false,
             pieceTheme: "classic",
+            boardTheme: "classic",
             revision: revision
         )
     }

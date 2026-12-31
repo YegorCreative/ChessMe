@@ -42,6 +42,7 @@ struct AcademyPathwayView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .chessNavigationStyle()
     }
 
     @ViewBuilder

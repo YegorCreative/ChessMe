@@ -24,6 +24,24 @@ nonisolated struct ChessGame: Hashable, Sendable {
         self.status = engine.status(of: state, repetitionCount: 1)
     }
 
+    var initialState: GameState {
+        openingState
+    }
+
+    mutating func restorePersistenceState(status saved: GameStatus, pendingDrawOffer: ChessPieceColor?) -> Bool {
+        if saved != status {
+            guard !status.isTerminal else { return false }
+            switch saved {
+            case .resigned, .drawByAgreement, .timeout, .drawByTimeoutInsufficientMaterial:
+                status = saved
+            default:
+                return false
+            }
+        }
+        pendingDrawOfferFrom = status.isTerminal ? nil : pendingDrawOffer
+        return true
+    }
+
     var boardState: ChessBoardState {
         ChessBoardState(board: state.board)
     }
@@ -59,6 +77,16 @@ nonisolated struct ChessGame: Hashable, Sendable {
 
         pendingDrawOfferFrom = nil
         status = .resigned(loser: color)
+    }
+
+    mutating func flag(color: ChessPieceColor, using engine: ChessEngine = ChessEngine()) {
+        guard isActive else { return }
+        pendingDrawOfferFrom = nil
+        if engine.hasInsufficientMatingMaterial(color.nextTurn, in: state) {
+            status = .drawByTimeoutInsufficientMaterial
+        } else {
+            status = .timeout(loser: color)
+        }
     }
 
     mutating func offerDraw(from color: ChessPieceColor) {

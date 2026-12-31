@@ -6,15 +6,38 @@ struct ChessPieceView: View {
     @Environment(\.pieceTheme) private var pieceTheme
 
     var body: some View {
+        Group {
+            if let assetName = pieceTheme.assetName(for: type, color: color) {
+                Image(assetName)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(1, contentMode: .fit)
+                    .shadow(color: .black.opacity(0.32), radius: 2.2, x: 0, y: 1.8)
+            } else {
+                classicVectorView
+                    .shadow(color: .black.opacity(0.24), radius: 1.6, x: 0, y: 1.2)
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+
+    private var classicVectorView: some View {
         Canvas { context, size in
             let side = min(size.width, size.height)
             guard side > 0 else { return }
-            let origin = CGPoint(x: (size.width - side) / 2, y: (size.height - side) / 2)
-            let scale = side / 45
+            // Zoom slightly from the 45x45 Staunton artboard so Classic fills ~88-90% of the square
+            let artboard: CGFloat = 38.0
+            let scale = side / artboard
+            let offset = (45.0 - artboard) / 2.0
+            let origin = CGPoint(
+                x: (size.width - side) / 2 - offset * scale,
+                y: (size.height - side) / 2 - (offset + 0.5) * scale
+            )
             let transform = CGAffineTransform(scaleX: scale, y: scale)
                 .concatenating(CGAffineTransform(translationX: origin.x, y: origin.y))
-            let palette = PiecePalette.make(theme: pieceTheme, color: color)
-            for mark in PieceArtwork.marks(theme: pieceTheme, type: type, color: color) {
+            let palette = PiecePalette.make(theme: .classic, color: color)
+            for mark in PieceArtwork.marks(theme: .classic, type: type, color: color) {
                 let path = mark.path.applying(transform)
                 if let tone = mark.fill {
                     let style = FillStyle(eoFill: mark.evenOdd)
@@ -42,8 +65,6 @@ struct ChessPieceView: View {
                 }
             }
         }
-        .aspectRatio(1, contentMode: .fit)
-        .accessibilityHidden(true)
     }
 }
 
@@ -57,7 +78,7 @@ struct ChessPieceView: View {
                 }
             }
             .padding(8)
-            .background(ChessTheme.darkSquare(for: .light))
+            .background(ChessTheme.darkSquare(for: .light, boardTheme: theme.defaultBoardTheme))
             .environment(\.pieceTheme, theme)
         }
     }

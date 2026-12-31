@@ -1,6 +1,6 @@
 import Foundation
 
-extension ChessEngine {
+nonisolated extension ChessEngine {
     func san(for move: Move, in state: GameState) -> String {
         guard let piece = state.board.piece(at: move.from) else {
             return move.uci

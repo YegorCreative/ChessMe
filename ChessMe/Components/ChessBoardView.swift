@@ -11,7 +11,10 @@ struct ChessBoardView: View {
 
     @Environment(\.chessReduceMotion) private var reduceMotion
     @Environment(\.showBoardCoordinates) private var showCoordinates
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) private var environmentScheme
+    @Environment(\.chessSystemScheme) private var systemScheme
+    private var colorScheme: ColorScheme { systemScheme ?? environmentScheme }
+    @Environment(\.boardTheme) private var boardTheme
     @State private var dragging: DragState?
 
     private struct DragState {
@@ -48,10 +51,10 @@ struct ChessBoardView: View {
 
             ZStack {
                 RoundedRectangle(cornerRadius: corner, style: .continuous)
-                    .fill(ChessTheme.frameFill(for: colorScheme))
+                    .fill(ChessTheme.frameFill(for: colorScheme, boardTheme: boardTheme))
                     .overlay {
                         RoundedRectangle(cornerRadius: corner, style: .continuous)
-                            .strokeBorder(ChessTheme.frameStroke(for: colorScheme), lineWidth: 0.6)
+                            .strokeBorder(ChessTheme.frameStroke(for: colorScheme, boardTheme: boardTheme), lineWidth: boardTheme == .filigree ? 1.5 : 0.6)
                     }
                     .overlay(alignment: .leading) {
                         if showCoordinates {
@@ -60,7 +63,7 @@ struct ChessBoardView: View {
                             ForEach(displayedRanks, id: \.self) { rank in
                                 Text("\(rank + 1)")
                                     .font(.system(size: min(11, frameInset * 0.52), weight: .medium))
-                                    .foregroundStyle(ChessTheme.coordinate(for: colorScheme))
+                                    .foregroundStyle(ChessTheme.coordinate(for: colorScheme, boardTheme: boardTheme))
                                     .frame(width: frameInset, height: squareSize)
                             }
                             Color.clear.frame(height: frameInset)
@@ -74,14 +77,14 @@ struct ChessBoardView: View {
                             ForEach(displayedFiles, id: \.self) { file in
                                 Text(ChessPosition(file: file, rank: 0).fileLetter)
                                     .font(.system(size: min(11, frameInset * 0.52), weight: .medium))
-                                    .foregroundStyle(ChessTheme.coordinate(for: colorScheme))
+                                    .foregroundStyle(ChessTheme.coordinate(for: colorScheme, boardTheme: boardTheme))
                                     .frame(width: squareSize, height: frameInset)
                             }
                             Color.clear.frame(width: frameInset)
                         }
                         }
                     }
-                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.42 : 0.07), radius: 12, y: 5)
+                    .shadow(color: Color(chessHex: 0x011F27).opacity(0.42), radius: 22, y: 14)
 
                 boardGrid(squareSize: squareSize)
                     .frame(width: playable, height: playable)
@@ -143,7 +146,7 @@ struct ChessBoardView: View {
 
     private func pieceView(_ piece: PlacedPiece, squareSize: CGFloat) -> some View {
         ChessPieceView(type: piece.type, color: piece.color)
-            .frame(width: squareSize * 0.84, height: squareSize * 0.84)
+            .frame(width: squareSize * 0.94, height: squareSize * 0.94)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)

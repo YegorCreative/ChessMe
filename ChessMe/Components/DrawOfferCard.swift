@@ -17,6 +17,7 @@ struct DrawOfferCard: View {
                     .buttonStyle(.glass)
                 Button("Accept", action: onAccept)
                     .buttonStyle(.glassProminent)
+                        .tint(Color(chessHex: 0x087F86))
             }
         }
         .padding(22)

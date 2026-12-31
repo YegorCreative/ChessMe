@@ -2,45 +2,105 @@ import SwiftUI
 
 struct MoveRecordView: View {
     let moves: [PlayedMove]
+    @State private var showingHistory = false
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 14) {
-                    if rows.isEmpty {
-                        Text("No moves yet")
-                            .font(.footnote.weight(.medium))
-                            .chessSupportingText()
-                            .padding(.horizontal, 4)
-                    } else {
-                        ForEach(rows) { row in
-                            HStack(spacing: 6) {
-                                Text("\(row.number).")
-                                    .chessSupportingText()
-                                Text(row.white)
-                                    .chessPrimaryText()
-                                if let black = row.black {
-                                    Text(black)
-                                        .chessPrimaryText()
-                                }
-                            }
+        let all = rows
+        Button {
+            if !moves.isEmpty { showingHistory = true }
+        } label: {
+            Group {
+                if all.isEmpty {
+                    Text("No moves yet")
+                        .font(.footnote.weight(.medium))
+                        .chessSupportingText()
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        summary(all, count: 6)
+                        summary(all, count: 4)
+                        summary(all, count: 3)
+                        summary(all, count: 2)
+                        summary(all, count: 1)
+                        Text(moves.last?.san ?? "")
                             .font(.footnote.monospaced())
-                            .id(row.id)
-                        }
+                            .chessPrimaryText()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
             }
-            .onChange(of: moves.count) { _, _ in
-                scrollToEnd(proxy)
-            }
-            .onAppear {
-                scrollToEnd(proxy)
-            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(RoundedRectangle(cornerRadius: 16))
         }
+        .buttonStyle(.plain)
         .chessGlassCard(cornerRadius: 16)
         .accessibilityLabel(accessibilityText)
+        .accessibilityHint(moves.isEmpty ? "" : "Shows all moves")
+        .sheet(isPresented: $showingHistory) {
+            NavigationStack {
+                ZStack {
+                    TableAtmosphere()
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(all) { row in
+                                HStack(spacing: 12) {
+                                    Text("\(row.number).")
+                                        .chessSupportingText()
+                                        .frame(minWidth: 36, alignment: .leading)
+                                    Text(row.white)
+                                        .chessPrimaryText()
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    Text(row.black ?? "")
+                                        .chessPrimaryText()
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .font(.body.monospaced())
+                                .padding(.vertical, 10)
+                                .accessibilityElement(children: .combine)
+                                Divider()
+                            }
+                        }
+                        .padding(.horizontal, 24)
+                    }
+                }
+                .navigationTitle("Moves")
+                .navigationBarTitleDisplayMode(.inline)
+                .chessNavigationStyle()
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showingHistory = false }
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+            .environment(\.colorScheme, .dark)
+        }
+    }
+
+    private func summary(_ all: [Row], count: Int) -> some View {
+        HStack(spacing: 12) {
+            if all.count > count {
+                Text("…")
+                    .chessSupportingText()
+            }
+            ForEach(Array(all.suffix(count))) { row in
+                HStack(spacing: 5) {
+                    Text("\(row.number).")
+                        .chessSupportingText()
+                    Text(row.white)
+                        .chessPrimaryText()
+                    if let black = row.black {
+                        Text(black)
+                            .chessPrimaryText()
+                    }
+                }
+            }
+        }
+        .font(.footnote.monospaced())
+        .lineLimit(1)
+        .fixedSize(horizontal: true, vertical: false)
     }
 
     private var rows: [Row] {
@@ -65,19 +125,10 @@ struct MoveRecordView: View {
         }
         return rows.map { row in
             if let black = row.black {
-                return "\(row.number) \(row.white) \(black)"
+                return "\(row.number). \(row.white) \(black)"
             }
-            return "\(row.number) \(row.white)"
+            return "\(row.number). \(row.white)"
         }.joined(separator: ", ")
-    }
-
-    private func scrollToEnd(_ proxy: ScrollViewProxy) {
-        guard let last = rows.last else {
-            return
-        }
-        withAnimation(.easeOut(duration: 0.2)) {
-            proxy.scrollTo(last.id, anchor: .trailing)
-        }
     }
 
     private struct Row: Identifiable {

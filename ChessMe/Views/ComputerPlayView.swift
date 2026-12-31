@@ -3,6 +3,7 @@ import SwiftUI
 struct ComputerPlayView: View {
     @State private var strength: ComputerStrength = .casual
     @State private var humanColor: ChessPieceColor = .white
+    @State private var timeControl: TimeControl?
 
     var body: some View {
         ZStack {
@@ -60,11 +61,9 @@ struct ComputerPlayView: View {
                         }
                     }
 
-                    NavigationLink {
-                        GameView(
-                            configuration: .vsComputer(humanColor: humanColor, strength: strength)
-                        )
-                    } label: {
+                    TimeControlPicker(selection: $timeControl)
+
+                    NewGameLink(configuration: selectedConfiguration) {
                         Text("Play")
                             .font(.headline)
                             .frame(maxWidth: .infinity)
@@ -85,6 +84,13 @@ struct ComputerPlayView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .chessNavigationStyle()
+    }
+
+    private var selectedConfiguration: PlayConfiguration {
+        var configuration = PlayConfiguration.vsComputer(humanColor: humanColor, strength: strength)
+        configuration.timeControl = timeControl
+        return configuration
     }
 
     private func colorButton(_ color: ChessPieceColor, title: String) -> some View {

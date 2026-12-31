@@ -4,6 +4,10 @@ nonisolated enum ChessPieceColor: String, CaseIterable, Codable, Hashable, Senda
     case white
     case black
 
+    var displayName: String {
+        self == .white ? "White" : "Black"
+    }
+
     var nextTurn: ChessPieceColor {
         switch self {
         case .white:

@@ -12,6 +12,7 @@ struct ChessCloudRecord: Codable, Equatable {
     var hapticsEnabled: Bool
     var reduceMotion: Bool
     var pieceTheme: String
+    var boardTheme: String? = nil
     var revision: TimeInterval
 
     /// Keeps every finished lesson from either device. Settings come from the newer copy.
@@ -197,6 +198,7 @@ final class ChessCloudSync: ObservableObject {
             hapticsEnabled: preferences.hapticsEnabled,
             reduceMotion: preferences.reduceMotion,
             pieceTheme: preferences.pieceTheme.rawValue,
+            boardTheme: preferences.boardTheme.rawValue,
             revision: 0
         )
     }

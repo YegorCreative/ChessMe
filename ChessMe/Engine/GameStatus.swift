@@ -10,13 +10,16 @@ nonisolated enum GameStatus: Hashable, Codable, Sendable {
     case drawByInsufficientMaterial
     case resigned(loser: ChessPieceColor)
     case drawByAgreement
+    case timeout(loser: ChessPieceColor)
+    case drawByTimeoutInsufficientMaterial
 
     var isTerminal: Bool {
         switch self {
         case .active, .check:
             return false
         case .checkmate, .stalemate, .drawByFiftyMoveRule, .drawByThreefoldRepetition,
-             .drawByInsufficientMaterial, .resigned, .drawByAgreement:
+             .drawByInsufficientMaterial, .resigned, .drawByAgreement,
+             .timeout, .drawByTimeoutInsufficientMaterial:
             return true
         }
     }
@@ -25,10 +28,10 @@ nonisolated enum GameStatus: Hashable, Codable, Sendable {
         switch self {
         case .checkmate(let winner):
             return winner
-        case .resigned(let loser):
+        case .resigned(let loser), .timeout(let loser):
             return loser.nextTurn
         case .active, .check, .stalemate, .drawByFiftyMoveRule, .drawByThreefoldRepetition,
-             .drawByInsufficientMaterial, .drawByAgreement:
+             .drawByInsufficientMaterial, .drawByAgreement, .drawByTimeoutInsufficientMaterial:
             return nil
         }
     }
@@ -53,6 +56,11 @@ nonisolated enum GameStatus: Hashable, Codable, Sendable {
             return loser == .white ? "White resigned. Black wins." : "Black resigned. White wins."
         case .drawByAgreement:
             return "Draw agreed."
+        case .timeout(let loser):
+            let winner = loser.nextTurn.displayName
+            return "\(loser.displayName) ran out of time. \(winner) wins."
+        case .drawByTimeoutInsufficientMaterial:
+            return "Time ran out. Draw by insufficient material."
         }
     }
 
@@ -66,10 +74,12 @@ nonisolated enum GameStatus: Hashable, Codable, Sendable {
             return "Checkmate"
         case .stalemate:
             return "Stalemate"
-        case .drawByFiftyMoveRule, .drawByThreefoldRepetition, .drawByInsufficientMaterial, .drawByAgreement:
+        case .drawByFiftyMoveRule, .drawByThreefoldRepetition, .drawByInsufficientMaterial, .drawByAgreement, .drawByTimeoutInsufficientMaterial:
             return "Draw"
         case .resigned(let loser):
             return loser == .white ? "White resigned" : "Black resigned"
+        case .timeout:
+            return "Time's up"
         }
     }
 
@@ -91,6 +101,10 @@ nonisolated enum GameStatus: Hashable, Codable, Sendable {
             return loser == .white ? "Black wins" : "White wins"
         case .drawByAgreement:
             return "Agreed"
+        case .timeout(let loser):
+            return "\(loser.displayName) ran out of time. \(loser.nextTurn.displayName) wins."
+        case .drawByTimeoutInsufficientMaterial:
+            return "Time ran out, but the opponent doesn't have enough material to checkmate."
         }
     }
 }

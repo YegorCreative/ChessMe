@@ -37,6 +37,7 @@ nonisolated struct PlayConfiguration: Equatable, Hashable, Sendable {
     var black: ChessParticipant
     var humanColor: ChessPieceColor
     var computerStrength: ComputerStrength
+    var timeControl: TimeControl? = nil
 
     static let passAndPlay = PlayConfiguration(
         mode: .passAndPlay,
