@@ -12,6 +12,7 @@ struct ChessPieceView: View {
                     .resizable()
                     .interpolation(.high)
                     .aspectRatio(1, contentMode: .fit)
+                    .shadow(color: subtleEdge, radius: 0.7, x: 0, y: 0)
                     .shadow(color: .black.opacity(0.32), radius: 2.2, x: 0, y: 1.8)
             } else {
                 classicVectorView
@@ -20,6 +21,15 @@ struct ChessPieceView: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
+    }
+
+    private var subtleEdge: Color {
+        switch pieceTheme {
+        case .ceramic, .sculptural, .filigree, .lowPoly, .toyFriends:
+            return color == .black ? Color.white.opacity(0.42) : Color.black.opacity(0.48)
+        case .classic:
+            return .clear
+        }
     }
 
     private var classicVectorView: some View {

@@ -393,7 +393,14 @@ extension SavedGame {
         let moves = finished
             ? ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"]
             : ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5"]
-        for uci in moves {
+        let arguments = ProcessInfo.processInfo.arguments
+        var demoMoves = moves
+        if arguments.contains("-demo-middle") {
+            demoMoves = "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3 d7d6 e1g1 e8g8 b1d2 a7a6 f1e1 c8e6 c4e6 f7e6 b2b4 c5b6 a2a4 a6a5 b4b5 c6e7 d2c4 e7g6".components(separatedBy: " ")
+        } else if arguments.contains("-demo-start") {
+            demoMoves = []
+        }
+        for uci in demoMoves {
             guard let move = engine.legalMoves(in: game.state).first(where: { $0.uci == uci }) else {
                 return nil
             }
@@ -411,11 +418,11 @@ extension SavedGame {
             clock?.advance(by: 41)
             clock?.setActive(game.currentTurn)
         }
-        return SavedGame(
+        var saved = SavedGame(
             id: UUID(uuidString: "C4E55E00-0000-4000-8000-000000000001")!,
             initialFEN: ChessFEN.encode(game.initialState),
             fen: ChessFEN.encode(game.state),
-            moves: moves,
+            moves: demoMoves,
             mode: configuration.mode.rawValue,
             computerStrength: configuration.computerStrength.rawValue,
             humanColor: configuration.humanColor,
@@ -429,6 +436,11 @@ extension SavedGame {
             pendingDrawOffer: nil,
             updatedAt: Date().timeIntervalSince1970
         )
+        if arguments.contains("-demo-flipped") {
+            saved.orientation = BoardOrientationPreference.blackFixed.rawValue
+            saved.boardFlipped = true
+        }
+        return saved
     }
 }
 #endif

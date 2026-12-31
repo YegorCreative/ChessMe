@@ -27,18 +27,18 @@ enum ChessTheme {
         switch boardTheme {
         case .classic:
             return scheme == .dark
-                ? Color(red: 0.73, green: 0.76, blue: 0.68)
-                : Color(red: 0.945, green: 0.915, blue: 0.835)
+                ? Color(red: 0.882, green: 0.875, blue: 0.753)
+                : Color(red: 0.925, green: 0.886, blue: 0.776)
         case .ceramic:
-            return Color(red: 0.955, green: 0.95, blue: 0.935)
+            return Color(red: 0.925, green: 0.878, blue: 0.769)
         case .lowPoly:
-            return Color(red: 0.82, green: 0.83, blue: 0.84)
+            return Color(red: 0.827, green: 0.855, blue: 0.875)
         case .sculptural:
-            return Color(red: 0.28, green: 0.36, blue: 0.44)
+            return Color(red: 0.773, green: 0.820, blue: 0.863)
         case .filigree:
-            return Color(red: 0.92, green: 0.895, blue: 0.845)
+            return Color(red: 0.878, green: 0.804, blue: 0.690)
         case .toyFriends:
-            return Color(red: 0.975, green: 0.955, blue: 0.91)
+            return Color(red: 0.941, green: 0.878, blue: 0.749)
         }
     }
 
@@ -55,18 +55,18 @@ enum ChessTheme {
         switch boardTheme {
         case .classic:
             return scheme == .dark
-                ? Color(red: 0.24, green: 0.36, blue: 0.30)
-                : Color(red: 0.36, green: 0.50, blue: 0.40)
+                ? Color(red: 0.396, green: 0.529, blue: 0.416)
+                : Color(red: 0.424, green: 0.573, blue: 0.388)
         case .ceramic:
-            return Color(red: 0.16, green: 0.17, blue: 0.19)
+            return Color(red: 0.341, green: 0.569, blue: 0.549)
         case .lowPoly:
-            return Color(red: 0.33, green: 0.40, blue: 0.47)
+            return Color(red: 0.357, green: 0.455, blue: 0.537)
         case .sculptural:
-            return Color(red: 0.105, green: 0.15, blue: 0.215)
+            return Color(red: 0.384, green: 0.475, blue: 0.569)
         case .filigree:
-            return Color(red: 0.64, green: 0.585, blue: 0.515)
+            return Color(red: 0.506, green: 0.396, blue: 0.306)
         case .toyFriends:
-            return Color(red: 0.78, green: 0.795, blue: 0.905)
+            return Color(red: 0.306, green: 0.529, blue: 0.580)
         }
     }
 

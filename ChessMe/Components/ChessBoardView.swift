@@ -8,6 +8,7 @@ struct ChessBoardView: View {
     let onDragSelect: (ChessPosition) -> Void
     let onDrop: (ChessPosition, ChessPosition) -> BoardInteractionResult
     let onIllegal: () -> Void
+    private var isReadOnly = false
 
     @Environment(\.chessReduceMotion) private var reduceMotion
     @Environment(\.showBoardCoordinates) private var showCoordinates
@@ -30,8 +31,10 @@ struct ChessBoardView: View {
         onSquareTap: @escaping (ChessPosition) -> Void = { _ in },
         onDragSelect: @escaping (ChessPosition) -> Void = { _ in },
         onDrop: @escaping (ChessPosition, ChessPosition) -> BoardInteractionResult = { _, _ in .ignored },
-        onIllegal: @escaping () -> Void = {}
+        onIllegal: @escaping () -> Void = {},
+        isReadOnly: Bool = false
     ) {
+        self.isReadOnly = isReadOnly
         self.orientation = orientation
         self.displaySquares = displaySquares
         self.pieces = pieces
@@ -44,7 +47,7 @@ struct ChessBoardView: View {
     var body: some View {
         GeometryReader { geometry in
             let side = min(geometry.size.width, geometry.size.height)
-            let frameInset = max(side * 0.038, 13)
+            let frameInset = max(side * 0.022, 7)
             let playable = max(side - frameInset * 2, 0)
             let squareSize = playable / 8
             let corner = side * 0.032
@@ -55,34 +58,6 @@ struct ChessBoardView: View {
                     .overlay {
                         RoundedRectangle(cornerRadius: corner, style: .continuous)
                             .strokeBorder(ChessTheme.frameStroke(for: colorScheme, boardTheme: boardTheme), lineWidth: boardTheme == .filigree ? 1.5 : 0.6)
-                    }
-                    .overlay(alignment: .leading) {
-                        if showCoordinates {
-                        VStack(spacing: 0) {
-                            Color.clear.frame(height: frameInset)
-                            ForEach(displayedRanks, id: \.self) { rank in
-                                Text("\(rank + 1)")
-                                    .font(.system(size: min(11, frameInset * 0.52), weight: .medium))
-                                    .foregroundStyle(ChessTheme.coordinate(for: colorScheme, boardTheme: boardTheme))
-                                    .frame(width: frameInset, height: squareSize)
-                            }
-                            Color.clear.frame(height: frameInset)
-                        }
-                        }
-                    }
-                    .overlay(alignment: .bottom) {
-                        if showCoordinates {
-                        HStack(spacing: 0) {
-                            Color.clear.frame(width: frameInset)
-                            ForEach(displayedFiles, id: \.self) { file in
-                                Text(ChessPosition(file: file, rank: 0).fileLetter)
-                                    .font(.system(size: min(11, frameInset * 0.52), weight: .medium))
-                                    .foregroundStyle(ChessTheme.coordinate(for: colorScheme, boardTheme: boardTheme))
-                                    .frame(width: squareSize, height: frameInset)
-                            }
-                            Color.clear.frame(width: frameInset)
-                        }
-                        }
                     }
                     .shadow(color: Color(chessHex: 0x011F27).opacity(0.42), radius: 22, y: 14)
 
@@ -111,6 +86,16 @@ struct ChessBoardView: View {
                             ?? BoardSquareDisplayModel(position: position)
 
                         BoardSquareView(square: square)
+                            .overlay {
+                                if showCoordinates {
+                                    BoardCoordinateLabels(
+                                        square: square,
+                                        size: squareSize,
+                                        showRank: file == displayedFiles.first,
+                                        showFile: rank == displayedRanks.last
+                                    )
+                                }
+                            }
                             .frame(width: squareSize, height: squareSize)
                             .contentShape(Rectangle())
                             .onTapGesture {
@@ -152,7 +137,7 @@ struct ChessBoardView: View {
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
                         let distance = hypot(value.translation.width, value.translation.height)
-                        guard distance >= 8 else { return }
+                        guard distance >= 8, !isReadOnly else { return }
 
                         if dragging == nil {
                             onDragSelect(piece.position)
@@ -171,6 +156,7 @@ struct ChessBoardView: View {
                         let distance = hypot(translation.width, translation.height)
                         let wasDragging = dragging != nil
                         dragging = nil
+                        guard !isReadOnly else { return }
                         if wasDragging {
                             finishDrag(from: piece.position, translation: translation, squareSize: squareSize)
                         } else if distance < 8 {
@@ -260,6 +246,49 @@ struct ChessBoardView: View {
 
     private var pieceAnimation: Animation? {
         reduceMotion ? nil : .easeInOut(duration: 0.2)
+    }
+}
+
+private struct BoardCoordinateLabels: View {
+    let square: BoardSquareDisplayModel
+    let size: CGFloat
+    let showRank: Bool
+    let showFile: Bool
+
+    @Environment(\.colorScheme) private var environmentScheme
+    @Environment(\.chessSystemScheme) private var systemScheme
+    @Environment(\.boardTheme) private var boardTheme
+    @Environment(\.chessHighContrast) private var highContrast
+
+    var body: some View {
+        if showRank || showFile {
+            let scheme = systemScheme ?? environmentScheme
+            let color = square.isLightSquare
+                ? ChessTheme.darkSquare(for: scheme, boardTheme: boardTheme, highContrast: highContrast)
+                : ChessTheme.lightSquare(for: scheme, boardTheme: boardTheme, highContrast: highContrast)
+            ZStack {
+                if showRank {
+                    label(square.position.rankLabel, color: color)
+                        .frame(width: size, height: size, alignment: .topLeading)
+                }
+                if showFile {
+                    label(square.position.fileLetter, color: color)
+                        .frame(width: size, height: size, alignment: .bottomTrailing)
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func label(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.system(size: size * 0.25, weight: .semibold))
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, size * 0.045)
+            .padding(.vertical, size * 0.015)
     }
 }
 

@@ -34,6 +34,72 @@ final class GameViewModel: ObservableObject {
     }
     @Published private(set) var clock: ChessClock?
     @Published private(set) var isClockPaused = false
+    @Published private(set) var reviewPly: Int?
+    private var reviewedGame: ChessGame?
+
+    var isReviewing: Bool { reviewPly != nil }
+
+    var canReview: Bool {
+        !game.playedMoves.isEmpty && pendingPromotion == nil
+            && game.pendingDrawOfferFrom == nil && !isClockPaused
+    }
+
+    var playbackPly: Int { reviewPly ?? game.playedMoves.count }
+
+    private var displayedGame: ChessGame {
+        if isReviewing, let reviewedGame { return reviewedGame }
+        return game
+    }
+
+    var reviewTitle: String {
+        guard let reviewPly else { return "" }
+        var number = 0
+        for index in 0..<min(reviewPly, game.playedMoves.count) {
+            if index == 0 || game.playedMoves[index].color == .white {
+                number += 1
+            }
+        }
+        return "Reviewing move " + String(number)
+    }
+
+    var reviewDetail: String {
+        guard let reviewPly else { return "" }
+        guard reviewPly > 0, reviewPly <= game.playedMoves.count else { return "Start position" }
+        return game.playedMoves[reviewPly - 1].san
+    }
+
+    func review(at ply: Int) {
+        guard canReview, ply >= 0, ply <= game.playedMoves.count else { return }
+        var replay: ChessGame
+        if isReviewing, let current = reviewPly, let reviewedGame, current <= ply {
+            replay = reviewedGame
+        } else {
+            replay = ChessGame(state: game.initialState, engine: engine)
+        }
+        for index in replay.playedMoves.count..<ply {
+            replay.play(game.playedMoves[index].move, using: engine)
+        }
+        selectedPosition = nil
+        reviewedGame = replay
+        reviewPly = ply
+    }
+
+    func reviewStart() { review(at: 0) }
+    func reviewEnd() { review(at: game.playedMoves.count) }
+    func reviewBack() {
+        let previous = playbackPly - 1
+        if previous >= 0 { review(at: previous) }
+    }
+    func reviewForward() {
+        guard isReviewing else { return }
+        let next = playbackPly + 1
+        if next <= game.playedMoves.count { review(at: next) }
+    }
+    func returnToLive() {
+        reviewedGame = nil
+        reviewPly = nil
+        selectedPosition = nil
+    }
 
     var onStateChange: (() -> Void)?
     private let clockNow: () -> TimeInterval
@@ -49,11 +115,11 @@ final class GameViewModel: ObservableObject {
     private var computerJobID = UUID()
 
     var boardState: ChessBoardState {
-        game.boardState
+        displayedGame.boardState
     }
 
     var lastMove: Move? {
-        game.playedMoves.last?.move
+        displayedGame.playedMoves.last?.move
     }
 
     var boardOrientation: BoardOrientation {
@@ -87,9 +153,10 @@ final class GameViewModel: ObservableObject {
     }
 
     var checkedKingPosition: ChessPosition? {
-        switch game.status {
+        let displayed = displayedGame
+        switch displayed.status {
         case .check, .checkmate:
-            return game.state.board.kingPosition(of: game.currentTurn)
+            return displayed.state.board.kingPosition(of: displayed.currentTurn)
         default:
             return nil
         }
@@ -97,7 +164,7 @@ final class GameViewModel: ObservableObject {
 
     var placedPieces: [PlacedPiece] {
         var pieces: [PlacedPiece] = []
-        game.state.board.forEachPiece { position, piece in
+        displayedGame.state.board.forEachPiece { position, piece in
             pieces.append(
                 PlacedPiece(id: piece.id, type: piece.type, color: piece.color, position: position)
             )
@@ -164,6 +231,7 @@ final class GameViewModel: ObservableObject {
 
     var canInteractWithBoard: Bool {
         game.isActive
+            && !isReviewing
             && !isClockPaused
             && pendingPromotion == nil
             && game.pendingDrawOfferFrom == nil
@@ -188,13 +256,13 @@ final class GameViewModel: ObservableObject {
         case .timeout, .drawByTimeoutInsufficientMaterial:
             return false
         default:
-            return !isClockPaused && !game.playedMoves.isEmpty
+            return !isReviewing && !isClockPaused && !game.playedMoves.isEmpty
                 && pendingPromotion == nil && game.pendingDrawOfferFrom == nil
         }
     }
 
     var canResign: Bool {
-        game.isActive && pendingPromotion == nil && game.pendingDrawOfferFrom == nil
+        !isReviewing && game.isActive && pendingPromotion == nil && game.pendingDrawOfferFrom == nil
     }
 
     var canOfferDraw: Bool {
@@ -286,7 +354,7 @@ final class GameViewModel: ObservableObject {
     }
 
     func choosePromotion(_ type: ChessPieceType) {
-        guard let pendingPromotion,
+        guard !isReviewing, let pendingPromotion,
               let move = pendingPromotion.options.first(where: { $0.promotion == type })
         else {
             return
@@ -354,6 +422,7 @@ final class GameViewModel: ObservableObject {
     }
 
     func acceptDraw() {
+        guard !isReviewing || configuration.mode == .vsComputer else { return }
         updateClock()
         var updated = game
         updated.acceptDraw()
@@ -363,6 +432,7 @@ final class GameViewModel: ObservableObject {
     }
 
     func declineDraw() {
+        guard !isReviewing || configuration.mode == .vsComputer else { return }
         var updated = game
         updated.declineDraw()
         game = updated
@@ -377,6 +447,7 @@ final class GameViewModel: ObservableObject {
         isClockPaused = false
         computerJobID = UUID()
         isComputerThinking = false
+        returnToLive()
         game = ChessGame()
         selectedPosition = nil
         pendingPromotion = nil
@@ -425,7 +496,7 @@ final class GameViewModel: ObservableObject {
 
     func capturedPieces(of color: ChessPieceColor) -> [ChessPieceType] {
         var remaining: [ChessPieceType: Int] = [:]
-        game.state.board.forEachPiece { _, piece in
+        displayedGame.state.board.forEachPiece { _, piece in
             guard piece.color == color else { return }
             remaining[piece.type, default: 0] += 1
         }
@@ -451,7 +522,7 @@ final class GameViewModel: ObservableObject {
 
     private func materialValue(of color: ChessPieceColor) -> Int {
         var total = 0
-        game.state.board.forEachPiece { _, piece in
+        displayedGame.state.board.forEachPiece { _, piece in
             guard piece.color == color else { return }
             total += Self.pieceValues[piece.type, default: 0]
         }
@@ -461,6 +532,7 @@ final class GameViewModel: ObservableObject {
     private func apply(_ move: Move) {
         updateClock()
         guard game.isActive, engine.isLegal(move, in: game.state) else { return }
+        guard !isReviewing || isComputerTurn else { return }
 
         // Don't let a manually paused game advance through a pending promotion.
         if isClockPaused && isHumanTurn { return }
@@ -573,7 +645,15 @@ final class GameViewModel: ObservableObject {
         stopClock()
         computerJobID = UUID()
         isComputerThinking = false
+        let previousReview = reviewPly
+        let previousMoves = game.playedMoves
+        let sameOpening = ChessFEN.encode(game.initialState) == ChessFEN.encode(savedGame.initialState)
+        returnToLive()
         game = savedGame
+        if let previousReview, sameOpening, previousReview <= savedGame.playedMoves.count,
+           Array(previousMoves.prefix(previousReview)) == Array(savedGame.playedMoves.prefix(previousReview)) {
+            review(at: previousReview)
+        }
         selectedPosition = nil
         pendingPromotion = nil
         orientationPreference = orientation
@@ -689,6 +769,12 @@ final class GameViewModel: ObservableObject {
 
     private func restoreAppearance(_ saved: SavedGame) {
         guard let preferences = savedPreferences else { return }
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-demo-saved"), arguments.contains("-demo-theme") {
+            return
+        }
+        #endif
         let piece = PieceTheme.migrated(from: saved.pieceTheme)
         let board = BoardTheme.migrated(from: saved.boardTheme) ?? piece.defaultBoardTheme
         if preferences.pieceTheme != piece {

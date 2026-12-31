@@ -132,6 +132,14 @@ struct GameView: View {
         }
         .onAppear {
             isVisible = true
+            #if DEBUG
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-demo-saved"),
+               let index = arguments.firstIndex(of: "-demo-review"),
+               index + 1 < arguments.count, let ply = Int(arguments[index + 1]) {
+                viewModel.review(at: ply < 0 ? viewModel.game.playedMoves.count : ply)
+            }
+            #endif
             if ProcessInfo.processInfo.arguments.contains("-open-coach") {
                 isCoachPresented = true
             }
@@ -178,7 +186,8 @@ struct GameView: View {
             onSquareTap: handleTap,
             onDragSelect: viewModel.selectIfOwnPiece,
             onDrop: handleDrop,
-            onIllegal: { ChessHaptics.illegal() }
+            onIllegal: { ChessHaptics.illegal() },
+            isReadOnly: viewModel.isReviewing
         )
     }
 
@@ -194,7 +203,7 @@ struct GameView: View {
                     chessBoard
                     playerBar(for: bottomPlayerColor, isCompact: configuration.mode == .table)
                     if configuration.mode != .table {
-                        gameTools
+                        gameTools(showsFullPlayback: size.height >= size.width + 250)
                     }
                 }
                 .padding(.horizontal, size.width < 500 ? 10 : 16)
@@ -257,7 +266,11 @@ struct GameView: View {
                                 .chessSupportingText()
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         } else {
-                            MoveHistoryGrid(moves: viewModel.game.playedMoves)
+                            MoveHistoryGrid(
+                                moves: viewModel.game.playedMoves,
+                                selectedPly: viewModel.reviewPly,
+                                onSelect: { viewModel.review(at: $0) }
+                            )
                         }
                     }
                     .padding(compact ? 8 : 14)
@@ -270,8 +283,15 @@ struct GameView: View {
                 .frame(maxWidth: .infinity, alignment: .top)
             }
             .scrollIndicators(.hidden)
-            
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if configuration.mode != .table {
+                VStack(spacing: 6) {
+                    if viewModel.isReviewing {
+                        MovePlaybackBanner(viewModel: viewModel, compact: compact || panelWidth < 280)
+                    }
+                    MovePlaybackControls(viewModel: viewModel, compact: compact || panelWidth < 280)
+                }
+            }
                     HStack(spacing: 8) {
                         Button(action: viewModel.undo) {
                             Group {
@@ -331,6 +351,7 @@ struct GameView: View {
     @ViewBuilder
     private var sidePanelCoach: some View {
         ChessCoachPanel(viewModel: viewModel, autoStart: ProcessInfo.processInfo.arguments.contains("-open-coach-panel"), compact: true)
+            .disabled(viewModel.isReviewing)
     }
 
     private var tableChrome: some View {
@@ -416,6 +437,17 @@ struct GameView: View {
                 .disabled(viewModel.isGameOver)
             }
 
+            if viewModel.isReviewing {
+                Button("Back to live", action: viewModel.returnToLive)
+            } else {
+                Button {
+                    viewModel.reviewStart()
+                } label: {
+                    Label("Review moves", systemImage: "clock.arrow.circlepath")
+                }
+                .disabled(!viewModel.canReview)
+            }
+
             Button("Undo", action: viewModel.undo)
                 .disabled(!viewModel.canUndo)
 
@@ -432,6 +464,7 @@ struct GameView: View {
             } label: {
                 Label("Coach", systemImage: "sparkles")
             }
+            .disabled(viewModel.isReviewing)
 
             Button("New Game") {
                 viewModel.updateClock()
@@ -495,7 +528,7 @@ struct GameView: View {
             .accessibilityAddTraits(.isModal)
         }
 
-        if isGameOverCardPresented {
+        if isGameOverCardPresented && !viewModel.isReviewing {
             dimmingScrim
             GameOverCard(
                 status: viewModel.game.status,
@@ -509,9 +542,45 @@ struct GameView: View {
         }
     }
 
-    private var gameTools: some View {
+    private func gameTools(showsFullPlayback: Bool) -> some View {
+        VStack(spacing: showsFullPlayback ? 8 : 6) {
+            if viewModel.isReviewing {
+                HStack(spacing: 8) {
+                    MovePlaybackBanner(viewModel: viewModel, compact: !showsFullPlayback)
+                    MoveRecordView(
+                        moves: viewModel.game.playedMoves,
+                        selectedPly: viewModel.reviewPly,
+                        onSelect: { viewModel.review(at: $0) },
+                        iconOnly: true
+                    )
+                    .frame(width: 48)
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                liveTools(includesReviewButton: !showsFullPlayback)
+            }
+            if showsFullPlayback || viewModel.isReviewing {
+                MovePlaybackControls(viewModel: viewModel, compact: !showsFullPlayback)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func liveTools(includesReviewButton: Bool) -> some View {
         HStack(spacing: 8) {
-            MoveRecordView(moves: viewModel.game.playedMoves)
+            MoveRecordView(moves: viewModel.game.playedMoves, onSelect: { viewModel.review(at: $0) })
+
+            if includesReviewButton {
+                Button(action: viewModel.reviewBack) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.glass)
+                .disabled(!viewModel.canReview)
+                .accessibilityLabel("Review moves")
+            }
 
             Button(action: openCoach) {
                 Image(systemName: "sparkles")
@@ -671,18 +740,34 @@ private struct StackedGameLayout: Layout {
 
 private struct MoveHistoryGrid: View {
     let moves: [PlayedMove]
+    let selectedPly: Int?
+    let onSelect: (Int) -> Void
 
-    private var rows: [(id: Int, white: String, black: String)] {
-        var result: [(id: Int, white: String, black: String)] = []
-        for played in moves {
+    private struct Entry {
+        var text = ""
+        var ply = 0
+    }
+    private struct Row: Identifiable {
+        let id: Int
+        var white = Entry()
+        var black = Entry()
+    }
+
+    private var rows: [Row] {
+        var result: [Row] = []
+        for (index, played) in moves.enumerated() {
+            let entry = Entry(text: played.san, ply: index + 1)
             if played.color == .white || result.isEmpty {
+                var row = Row(id: result.count)
                 if played.color == .white {
-                    result.append((id: result.count, white: played.san, black: ""))
+                    row.white = entry
                 } else {
-                    result.append((id: result.count, white: "…", black: played.san))
+                    row.white = Entry(text: "…")
+                    row.black = entry
                 }
+                result.append(row)
             } else {
-                result[result.count - 1].black = played.san
+                result[result.count - 1].black = entry
             }
         }
         return result
@@ -693,14 +778,16 @@ private struct MoveHistoryGrid: View {
             GridItem(.fixed(28), alignment: .leading),
             GridItem(.flexible(), alignment: .leading),
             GridItem(.flexible(), alignment: .leading)
-        ], spacing: 8) {
-            ForEach(rows, id: \.id) { row in
-                Text("\(row.id + 1).")
+        ], spacing: 2) {
+            ForEach(rows) { row in
+                Text(String(row.id + 1) + ".")
                     .chessSupportingText()
-                Text(row.white)
-                    .chessPrimaryText()
-                Text(row.black)
-                    .chessPrimaryText()
+                PlaybackMoveButton(text: row.white.text, ply: row.white.ply,
+                                   selected: selectedPly == row.white.ply, onSelect: onSelect)
+                    .id("playback-move-" + String(row.white.ply))
+                PlaybackMoveButton(text: row.black.text, ply: row.black.ply,
+                                   selected: selectedPly == row.black.ply, onSelect: onSelect)
+                    .id("playback-move-" + String(row.black.ply))
             }
         }
         .font(.subheadline.monospaced())

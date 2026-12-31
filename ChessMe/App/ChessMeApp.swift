@@ -54,6 +54,18 @@ struct ChessMeApp: App {
 }
 
 private struct ChessRoot: View {
+    private var debugTheme: String? {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-demo-saved"),
+           let index = arguments.firstIndex(of: "-demo-theme"),
+           index + 1 < arguments.count {
+            return arguments[index + 1]
+        }
+        #endif
+        return nil
+    }
+
     @ObservedObject var preferences: AppPreferences
     @ObservedObject var academyProgress: AcademyProgressStore
     @ObservedObject var savedGames: SavedGamesStore
@@ -68,8 +80,8 @@ private struct ChessRoot: View {
         .environmentObject(academyProgress)
         .environmentObject(preferences)
         .environment(\.savedGames, savedGames)
-        .environment(\.pieceTheme, preferences.pieceTheme)
-        .environment(\.boardTheme, preferences.boardTheme)
+        .environment(\.pieceTheme, debugTheme.map { PieceTheme.migrated(from: $0) } ?? preferences.pieceTheme)
+        .environment(\.boardTheme, debugTheme.flatMap { BoardTheme(rawValue: $0) } ?? preferences.boardTheme)
         .environment(\.chessHighContrast, preferences.highContrastBoard)
         .environment(\.showBoardCoordinates, preferences.showCoordinates)
         .environment(\.chessReduceMotion, systemReduceMotion || preferences.reduceMotion)
