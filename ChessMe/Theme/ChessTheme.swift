@@ -4,34 +4,58 @@ enum ChessTheme {
     static let accent = Color(red: 0.20, green: 0.48, blue: 0.96)
     static let checkCrimson = Color(red: 0.78, green: 0.24, blue: 0.24)
 
-    static func lightSquare(for scheme: ColorScheme) -> Color {
+    static func primaryInk(for scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 0.455, green: 0.468, blue: 0.488)
-            : Color(red: 0.958, green: 0.954, blue: 0.946)
+            ? Color(red: 0.96, green: 0.95, blue: 0.93)
+            : Color(red: 0.10, green: 0.09, blue: 0.08)
     }
 
-    static func darkSquare(for scheme: ColorScheme) -> Color {
+    static func supportingInk(for scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 0.262, green: 0.274, blue: 0.294)
-            : Color(red: 0.678, green: 0.702, blue: 0.732)
+            ? Color(red: 0.82, green: 0.80, blue: 0.76)
+            : Color(red: 0.27, green: 0.24, blue: 0.20)
+    }
+
+    static let lastMoveGold = Color(red: 0.86, green: 0.68, blue: 0.32)
+
+    static func lightSquare(for scheme: ColorScheme, highContrast: Bool = false) -> Color {
+        if highContrast {
+            return scheme == .dark
+                ? Color(red: 0.93, green: 0.91, blue: 0.84)
+                : Color(red: 0.98, green: 0.96, blue: 0.90)
+        }
+        return scheme == .dark
+            ? Color(red: 0.73, green: 0.76, blue: 0.68)
+            : Color(red: 0.945, green: 0.915, blue: 0.835)
+    }
+
+    static func darkSquare(for scheme: ColorScheme, highContrast: Bool = false) -> Color {
+        if highContrast {
+            return scheme == .dark
+                ? Color(red: 0.08, green: 0.16, blue: 0.12)
+                : Color(red: 0.12, green: 0.28, blue: 0.20)
+        }
+        return scheme == .dark
+            ? Color(red: 0.24, green: 0.36, blue: 0.30)
+            : Color(red: 0.36, green: 0.50, blue: 0.40)
     }
 
     static func frameFill(for scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 0.145, green: 0.150, blue: 0.160)
-            : Color(red: 0.940, green: 0.942, blue: 0.948)
+            ? Color(red: 0.14, green: 0.11, blue: 0.09)
+            : Color(red: 0.29, green: 0.20, blue: 0.14)
     }
 
     static func frameStroke(for scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color.white.opacity(0.10)
-            : Color.black.opacity(0.07)
+            ? Color.white.opacity(0.12)
+            : Color.white.opacity(0.16)
     }
 
     static func coordinate(for scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color.white.opacity(0.34)
-            : Color.black.opacity(0.28)
+            ? Color(red: 0.95, green: 0.90, blue: 0.80)
+            : Color(red: 0.98, green: 0.94, blue: 0.86)
     }
 
     static func whitePieceFill(for scheme: ColorScheme) -> Color {
@@ -59,10 +83,9 @@ enum ChessTheme {
     }
 
     static func lastMoveFill(isLightSquare: Bool, scheme: ColorScheme) -> Color {
-        if scheme == .dark {
-            return Color.white.opacity(isLightSquare ? 0.08 : 0.06)
-        }
-        return Color.black.opacity(isLightSquare ? 0.055 : 0.07)
+        lastMoveGold.opacity(scheme == .dark
+            ? (isLightSquare ? 0.34 : 0.42)
+            : (isLightSquare ? 0.42 : 0.34))
     }
 }
 
@@ -71,20 +94,63 @@ struct TableAtmosphere: View {
 
     var body: some View {
         ZStack {
-            colorScheme == .dark
-                ? Color(red: 0.09, green: 0.09, blue: 0.10)
-                : Color(red: 0.988, green: 0.988, blue: 0.990)
+            MeshGradient(width: 3, height: 3, points: points, colors: colors)
 
             RadialGradient(
                 colors: [
-                    Color.white.opacity(colorScheme == .dark ? 0.045 : 0.55),
+                    .clear,
+                    Color.black.opacity(colorScheme == .dark ? 0.42 : 0.08),
+                ],
+                center: .center,
+                startRadius: 180,
+                endRadius: 720
+            )
+
+            LinearGradient(
+                colors: [
+                    Color.white.opacity(colorScheme == .dark ? 0.05 : 0.28),
                     .clear,
                 ],
-                center: .top,
-                startRadius: 0,
-                endRadius: 520
+                startPoint: .top,
+                endPoint: .center
             )
         }
         .ignoresSafeArea()
+    }
+
+    private var points: [SIMD2<Float>] {
+        [
+            SIMD2(0, 0), SIMD2(0.5, 0), SIMD2(1, 0),
+            SIMD2(0, 0.5), SIMD2(0.5, 0.45), SIMD2(1, 0.5),
+            SIMD2(0, 1), SIMD2(0.5, 1), SIMD2(1, 1),
+        ]
+    }
+
+    private var colors: [Color] {
+        if colorScheme == .dark {
+            return [
+                Color(red: 0.10, green: 0.11, blue: 0.10),
+                Color(red: 0.16, green: 0.22, blue: 0.18),
+                Color(red: 0.20, green: 0.15, blue: 0.10),
+                Color(red: 0.08, green: 0.10, blue: 0.09),
+                Color(red: 0.13, green: 0.15, blue: 0.13),
+                Color(red: 0.15, green: 0.12, blue: 0.09),
+                Color(red: 0.07, green: 0.09, blue: 0.08),
+                Color(red: 0.12, green: 0.16, blue: 0.13),
+                Color(red: 0.11, green: 0.09, blue: 0.07),
+            ]
+        }
+
+        return [
+            Color(red: 0.97, green: 0.95, blue: 0.91),
+            Color(red: 0.90, green: 0.94, blue: 0.88),
+            Color(red: 0.96, green: 0.90, blue: 0.78),
+            Color(red: 0.94, green: 0.91, blue: 0.86),
+            Color(red: 0.98, green: 0.96, blue: 0.93),
+            Color(red: 0.89, green: 0.93, blue: 0.88),
+            Color(red: 0.91, green: 0.84, blue: 0.74),
+            Color(red: 0.90, green: 0.93, blue: 0.88),
+            Color(red: 0.86, green: 0.83, blue: 0.76),
+        ]
     }
 }

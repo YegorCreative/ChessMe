@@ -3,74 +3,63 @@ import SwiftUI
 struct ChessPieceView: View {
     let type: ChessPieceType
     let color: ChessPieceColor
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.pieceTheme) private var pieceTheme
 
     var body: some View {
-        ZStack {
-            ChessPieceShape(type: type)
-                .fill(fillColor)
-                .shadow(
-                    color: .black.opacity(color == .white ? 0.22 : 0.42),
-                    radius: color == .white ? 1.15 : 1.35,
-                    y: 0.9
-                )
-
-            ChessPieceShape(type: type)
-                .stroke(strokeColor, lineWidth: color == .white ? 1.35 : (colorScheme == .dark ? 1.15 : 0.95))
-
-            ChessPieceShape(type: type)
-                .fill(
-                    LinearGradient(
-                        colors: highlightColors,
-                        startPoint: .top,
-                        endPoint: .center
+        Canvas { context, size in
+            let side = min(size.width, size.height)
+            guard side > 0 else { return }
+            let origin = CGPoint(x: (size.width - side) / 2, y: (size.height - side) / 2)
+            let scale = side / 45
+            let transform = CGAffineTransform(scaleX: scale, y: scale)
+                .concatenating(CGAffineTransform(translationX: origin.x, y: origin.y))
+            let palette = PiecePalette.make(theme: pieceTheme, color: color)
+            for mark in PieceArtwork.marks(theme: pieceTheme, type: type, color: color) {
+                let path = mark.path.applying(transform)
+                if let tone = mark.fill {
+                    let style = FillStyle(eoFill: mark.evenOdd)
+                    if tone == .body {
+                        let bounds = path.boundingRect
+                        context.fill(
+                            path,
+                            with: .linearGradient(
+                                Gradient(colors: [palette.highlight, palette.body, palette.shade]),
+                                startPoint: CGPoint(x: bounds.midX, y: bounds.minY),
+                                endPoint: CGPoint(x: bounds.midX, y: bounds.maxY)
+                            ),
+                            style: style
+                        )
+                    } else {
+                        context.fill(path, with: .color(palette.color(for: tone)), style: style)
+                    }
+                }
+                if let tone = mark.stroke, mark.lineWidth > 0 {
+                    context.stroke(
+                        path,
+                        with: .color(palette.color(for: tone)),
+                        style: StrokeStyle(lineWidth: mark.lineWidth * scale, lineCap: mark.cap, lineJoin: mark.join)
                     )
-                )
-                .mask(ChessPieceShape(type: type))
-
-            if type == .bishop {
-                BishopDetailShape()
-                    .stroke(strokeColor, lineWidth: 1.0)
-            }
-
-            if type == .knight {
-                KnightDetailShape()
-                    .stroke(strokeColor, lineWidth: 0.95)
+                }
             }
         }
-        .aspectRatio(0.78, contentMode: .fit)
+        .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
-    }
-
-    private var fillColor: Color {
-        color == .white
-            ? ChessTheme.whitePieceFill(for: colorScheme)
-            : ChessTheme.blackPieceFill(for: colorScheme)
-    }
-
-    private var strokeColor: Color {
-        color == .white
-            ? ChessTheme.whitePieceStroke(for: colorScheme)
-            : ChessTheme.blackPieceStroke(for: colorScheme)
-    }
-
-    private var highlightColors: [Color] {
-        color == .white
-            ? [Color.white.opacity(0.62), .clear]
-            : [Color.white.opacity(colorScheme == .dark ? 0.18 : 0.13), .clear]
     }
 }
 
 #Preview("Pieces") {
-    HStack(spacing: 8) {
-        ForEach(ChessPieceType.allCases, id: \.self) { type in
-            VStack {
-                ChessPieceView(type: type, color: .white)
-                ChessPieceView(type: type, color: .black)
+    VStack(spacing: 12) {
+        ForEach(PieceTheme.allCases) { theme in
+            HStack(spacing: 4) {
+                ForEach(ChessPieceType.allCases, id: \.self) { type in
+                    ChessPieceView(type: type, color: .white)
+                        .frame(width: 44, height: 44)
+                }
             }
-            .frame(width: 48, height: 110)
+            .padding(8)
+            .background(ChessTheme.darkSquare(for: .light))
+            .environment(\.pieceTheme, theme)
         }
     }
     .padding()
-    .background(Color(red: 0.72, green: 0.74, blue: 0.76))
 }

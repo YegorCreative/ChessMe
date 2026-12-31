@@ -5,13 +5,13 @@ nonisolated enum ChessParticipant: Equatable, Sendable {
     case computer
 }
 
-protocol ChessOpponent: Sendable {
+nonisolated protocol ChessOpponent: Sendable {
     var participant: ChessParticipant { get }
     var isReady: Bool { get }
     func chooseMove(in state: GameState, using engine: ChessEngine) async -> Move?
 }
 
-struct HumanOpponent: ChessOpponent {
+nonisolated struct HumanOpponent: ChessOpponent {
     let participant = ChessParticipant.human
     let isReady = true
 
@@ -20,32 +20,30 @@ struct HumanOpponent: ChessOpponent {
     }
 }
 
-/// Prepared computer seat. Not a toy random-mover.
-/// Real play waits on a native Stockfish integration decision.
-struct ComputerOpponent: ChessOpponent {
+/// Searches with ChessMe's own engine. Stronger settings look deeper and stick closer to the best move.
+nonisolated struct ComputerOpponent: ChessOpponent {
     let strength: ComputerStrength
     let participant = ChessParticipant.computer
-    let isReady = false
+    let isReady = true
 
     func chooseMove(in state: GameState, using engine: ChessEngine) async -> Move? {
-        _ = state
-        _ = engine
-        _ = strength
-        return nil
+        let profile = strength.searchProfile
+        return await Task.detached(priority: .userInitiated) {
+            ChessSearch().bestMove(in: state, using: engine, profile: profile)
+        }.value
+    }
+
+    func acceptsDraw(in state: GameState, computerColor: ChessPieceColor) -> Bool {
+        let whiteScore = ChessSearch().whiteCentipawns(in: state)
+        let computerScore = computerColor == .white ? whiteScore : -whiteScore
+        return computerScore <= -180
     }
 }
 
 enum ComputerPlayAvailability {
-    static let isPlayable = false
+    static let isPlayable = true
 
-    static let reason = """
-    ChessMe will play through Stockfish, compiled from official sources as a native engine.
+    static let reason = "Learning gives you room. Expert looks further and plays the move it trusts."
 
-    That is a real integration decision, not a package to drop in casually:
-    Stockfish is GPL-3.0, and ChessMe is currently MIT. Shipping computer play means vendoring official Stockfish C++ into the Xcode project and reconciling that license.
-
-    Until then, this mode is ready in architecture only. There is no fake opponent.
-    """
-
-    static let shortReason = "Stockfish is not integrated yet. ChessMe will not pretend to play."
+    static let shortReason = "ChessMe searches the position on this device and plays a legal move."
 }

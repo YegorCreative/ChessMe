@@ -6,10 +6,13 @@ final class AcademyProgressStore: ObservableObject {
     @Published private(set) var completedIDs: Set<String>
     @Published private(set) var currentStepIDs: [String: String]
 
+    var onLocalChange: (() -> Void)?
+
     private let defaults: UserDefaults
     private let startedKey = "chessme.academy.started"
     private let completedKey = "chessme.academy.completed"
     private let currentStepKey = "chessme.academy.currentStep"
+    private var isApplyingCloud = false
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -68,7 +71,24 @@ final class AcademyProgressStore: ObservableObject {
         return (done, pathway.lessons.count)
     }
 
+    func applyCloud(started: Set<String>, completed: Set<String>, currentSteps: [String: String]) {
+        isApplyingCloud = true
+        startedIDs = started
+        completedIDs = completed
+        currentStepIDs = currentSteps
+        writeLocal()
+        isApplyingCloud = false
+    }
+
     private func persist() {
+        writeLocal()
+        guard !isApplyingCloud else {
+            return
+        }
+        onLocalChange?()
+    }
+
+    private func writeLocal() {
         defaults.set(Array(startedIDs), forKey: startedKey)
         defaults.set(Array(completedIDs), forKey: completedKey)
         defaults.set(currentStepIDs, forKey: currentStepKey)

@@ -12,25 +12,41 @@ enum LessonCatalog {
                 rook,
                 bishop,
                 knight,
-                placeholder(id: "queen", title: "The Queen", summary: "The most mobile piece — rook and bishop together."),
-                placeholder(id: "king", title: "The King", summary: "The piece the whole game is about."),
-                placeholder(id: "pawn", title: "The Pawn", summary: "Short steps, long ambitions."),
-                placeholder(id: "capturing", title: "Capturing", summary: "Landing on an opponent’s square."),
-                placeholder(id: "check", title: "Check", summary: "When the king is attacked."),
-                placeholder(id: "checkmate", title: "Checkmate", summary: "The king has no escape."),
-                placeholder(id: "castling", title: "Castling", summary: "The king’s special two-square move."),
-                placeholder(id: "promotion", title: "Promotion", summary: "A pawn’s last rank."),
-                placeholder(id: "en-passant", title: "En Passant", summary: "The pawn capture that happens in passing."),
+                queen,
+                king,
+                pawn,
+                capturing,
+                check,
+                checkmate,
+                castling,
+                promotion,
+                enPassant,
+            ]
+        )
+    }
+
+    static var howToStart: AcademyPathway {
+        AcademyPathway(
+            title: "How to Start",
+            lessons: [
+                openingCenter,
+                openingKnights,
+                openingBishops,
+                openingCastle,
+                openingQueen,
+                openingItalian,
             ]
         )
     }
 
     static func lesson(id: String) -> ChessLesson? {
-        learnThePieces.lessons.first { $0.id == id }
-    }
-
-    private static func placeholder(id: String, title: String, summary: String) -> ChessLesson {
-        ChessLesson(id: id, title: title, summary: summary, isAuthored: false, steps: [])
+        let pathways = [learnThePieces, howToStart]
+        for pathway in pathways {
+            if let lesson = pathway.lessons.first(where: { $0.id == id }) {
+                return lesson
+            }
+        }
+        return nil
     }
 
     static let rook = ChessLesson(

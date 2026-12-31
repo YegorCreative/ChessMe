@@ -6,7 +6,7 @@ struct GameView: View {
     @StateObject private var viewModel: GameViewModel
     @State private var isResignConfirmationPresented = false
     @State private var isGameOverCardPresented = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.chessReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -40,6 +40,7 @@ struct GameView: View {
                 ToolbarItem(placement: .principal) {
                     Text(viewModel.statusText)
                         .font(.subheadline.weight(.semibold))
+                        .chessPrimaryText()
                         .lineLimit(1)
                 }
                 if configuration.showsManualFlip {
@@ -97,6 +98,8 @@ struct GameView: View {
                 .layoutPriority(1)
 
                 playerBar(for: bottomPlayerColor)
+
+                gameTools
             }
 
             Spacer(minLength: 4)
@@ -108,7 +111,7 @@ struct GameView: View {
     private var tableLayout: some View {
         GeometryReader { geometry in
             let isLandscape = geometry.size.width > geometry.size.height
-            let chrome: CGFloat = isLandscape ? 38 : 42
+            let chrome: CGFloat = isLandscape ? 48 : 54
             let gutter: CGFloat = isLandscape ? 8 : 10
             let boardSide = min(
                 geometry.size.width - gutter * 2,
@@ -116,7 +119,7 @@ struct GameView: View {
             )
 
             VStack(spacing: gutter) {
-                playerBar(for: .black)
+                playerBar(for: .black, isCompact: true)
                     .rotationEffect(.degrees(180))
 
                 ChessBoardView(
@@ -130,7 +133,7 @@ struct GameView: View {
                 )
                 .frame(width: boardSide, height: boardSide)
 
-                playerBar(for: .white)
+                playerBar(for: .white, isCompact: true)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.horizontal, gutter)
@@ -150,6 +153,15 @@ struct GameView: View {
             .accessibilityLabel("Back")
 
             Spacer()
+
+            Button(action: viewModel.undo) {
+                Image(systemName: "arrow.uturn.backward")
+                    .font(.body.weight(.semibold))
+                    .padding(10)
+            }
+            .buttonStyle(.glass)
+            .disabled(!viewModel.canUndo)
+            .accessibilityLabel("Undo")
 
             gameMenu
                 .buttonStyle(.glass)
@@ -177,13 +189,16 @@ struct GameView: View {
                 }
             }
 
+            Button("Undo", action: viewModel.undo)
+                .disabled(!viewModel.canUndo)
+
             Button("Resign") {
                 isResignConfirmationPresented = true
             }
-            .disabled(!viewModel.canResignOrOfferDraw)
+            .disabled(!viewModel.canResign)
 
             Button("Offer Draw", action: viewModel.offerDraw)
-                .disabled(!viewModel.canResignOrOfferDraw)
+                .disabled(!viewModel.canOfferDraw)
 
             Button("New Game") {
                 isGameOverCardPresented = false
@@ -232,13 +247,33 @@ struct GameView: View {
         }
     }
 
-    private func playerBar(for color: ChessPieceColor) -> some View {
-        PlayerBarView(
+    private var gameTools: some View {
+        HStack(spacing: 8) {
+            MoveRecordView(moves: viewModel.game.playedMoves)
+
+            Button(action: viewModel.undo) {
+                Image(systemName: "arrow.uturn.backward")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.glass)
+            .disabled(!viewModel.canUndo)
+            .accessibilityLabel("Undo")
+        }
+    }
+
+    private func playerBar(for color: ChessPieceColor, isCompact: Bool = false) -> some View {
+        let thinking = viewModel.isComputerThinking
+            && viewModel.configuration.participant(for: color) == .computer
+        return PlayerBarView(
             name: viewModel.playerName(for: color),
+            detail: viewModel.playerDetail(for: color),
             color: color,
-            isToMove: viewModel.game.currentTurn == color && viewModel.game.isActive,
+            isToMove: viewModel.game.currentTurn == color && viewModel.game.isActive && !thinking,
+            isThinking: thinking,
             captured: viewModel.capturedPieces(of: color.nextTurn),
-            materialAdvantage: viewModel.materialScore(for: color)
+            materialAdvantage: viewModel.materialScore(for: color),
+            isCompact: isCompact
         )
     }
 

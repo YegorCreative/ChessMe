@@ -4,31 +4,35 @@ struct AcademyPathwayView: View {
     @EnvironmentObject private var progress: AcademyProgressStore
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    private let pathway = LessonCatalog.learnThePieces
+    private let pathways = [LessonCatalog.learnThePieces, LessonCatalog.howToStart]
 
     var body: some View {
         ZStack {
             TableAtmosphere()
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 28) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("ChessAcademy")
                             .font(.largeTitle.weight(.semibold))
                         Text("One idea. One board. One success.")
                             .font(.title3)
-                            .foregroundStyle(.secondary)
-                        Text(pathway.title)
-                            .font(.headline)
-                            .padding(.top, 6)
-                        Text(progressLabel)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .chessSupportingText()
                     }
 
-                    VStack(spacing: 10) {
-                        ForEach(Array(pathway.lessons.enumerated()), id: \.element.id) { index, lesson in
-                            lessonRow(index: index + 1, lesson: lesson)
+                    ForEach(pathways, id: \.title) { pathway in
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(pathway.title)
+                                .font(.headline)
+                            Text(progressLabel(for: pathway))
+                                .font(.subheadline)
+                                .chessSupportingText()
+
+                            VStack(spacing: 10) {
+                                ForEach(Array(pathway.lessons.enumerated()), id: \.element.id) { index, lesson in
+                                    lessonRow(index: index + 1, lesson: lesson)
+                                }
+                            }
                         }
                     }
                 }
@@ -58,16 +62,16 @@ struct AcademyPathwayView: View {
         HStack(spacing: 14) {
             Text("\(index)")
                 .font(.headline.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .chessSupportingText()
                 .frame(width: 28, alignment: .trailing)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(lesson.title)
                     .font(.headline)
-                    .foregroundStyle(.primary)
+                    .chessPrimaryText()
                 Text(lesson.isAuthored ? lesson.summary : "Coming next")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .chessSupportingText()
             }
 
             Spacer(minLength: 8)
@@ -80,7 +84,7 @@ struct AcademyPathwayView: View {
             } else if lesson.isAuthored {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                    .chessSupportingText()
             }
         }
         .padding(.horizontal, 16)
@@ -89,7 +93,7 @@ struct AcademyPathwayView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var progressLabel: String {
+    private func progressLabel(for pathway: AcademyPathway) -> String {
         let completion = progress.pathwayCompletion(in: pathway)
         return "\(completion.completed) of \(completion.total) ideas"
     }

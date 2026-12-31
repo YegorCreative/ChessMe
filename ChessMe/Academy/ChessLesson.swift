@@ -17,12 +17,15 @@ struct LessonStep: Identifiable, Hashable, Sendable {
     let objective: LessonObjective
     let successMessage: String
     let hints: [LessonHint]
+    var missMessage: String? = nil
 }
 
 enum LessonObjective: Hashable, Sendable {
     case anyLegalMove
     case landOn([ChessPosition])
     case capture(ChessPosition)
+    case giveCheck
+    case checkmate
 }
 
 struct LessonHint: Hashable, Sendable {
@@ -54,6 +57,30 @@ extension LessonObjective {
             return squares
         case .capture(let square):
             return [square]
+        case .giveCheck:
+            return uniqueDestinations(from: origin, in: state, engine: engine) { move in
+                let next = engine.apply(move, to: state)
+                return engine.isInCheck(next.sideToMove, in: next)
+            }
+        case .checkmate:
+            return uniqueDestinations(from: origin, in: state, engine: engine) { move in
+                engine.isCheckmate(engine.apply(move, to: state))
+            }
         }
+    }
+
+    private func uniqueDestinations(
+        from origin: ChessPosition,
+        in state: GameState,
+        engine: ChessEngine,
+        where matches: (Move) -> Bool
+    ) -> [ChessPosition] {
+        var squares: [ChessPosition] = []
+        for move in engine.legalMoves(from: origin, in: state) where matches(move) {
+            if !squares.contains(move.to) {
+                squares.append(move.to)
+            }
+        }
+        return squares
     }
 }

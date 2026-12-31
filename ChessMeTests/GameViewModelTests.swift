@@ -177,6 +177,62 @@ struct GameViewModelTests {
         #expect(viewModel.game.status == .drawByAgreement)
     }
 
+    @Test func undoRestoresThePreviousPly() {
+        let viewModel = GameViewModel()
+        #expect(!viewModel.canUndo)
+
+        _ = viewModel.attemptMove(from: TestPosition.square("e2"), to: TestPosition.square("e4"))
+        _ = viewModel.attemptMove(from: TestPosition.square("e7"), to: TestPosition.square("e5"))
+        #expect(viewModel.canUndo)
+
+        viewModel.undo()
+
+        #expect(viewModel.game.playedMoves.count == 1)
+        #expect(viewModel.game.currentTurn == .black)
+        #expect(viewModel.boardState.piece(at: TestPosition.square("e5")) == nil)
+        #expect(viewModel.canInteractWithBoard)
+    }
+
+    @Test func undoAgainstTheComputerRemovesTheReplyAsWell() async {
+        let viewModel = GameViewModel(configuration: .vsComputer(humanColor: .white, strength: .learning))
+        _ = viewModel.attemptMove(from: TestPosition.square("e2"), to: TestPosition.square("e4"))
+
+        let answered = await waitUntil {
+            viewModel.game.playedMoves.count == 2 && !viewModel.isComputerThinking
+        }
+        #expect(answered)
+
+        viewModel.undo()
+
+        #expect(viewModel.game.playedMoves.isEmpty)
+        #expect(viewModel.game.currentTurn == .white)
+        #expect(viewModel.boardState.piece(at: TestPosition.square("e2"))?.type == .pawn)
+        #expect(viewModel.canInteractWithBoard)
+    }
+
+    @Test func undoCancelsAComputerReplyThatHasNotLanded() async {
+        let viewModel = GameViewModel(configuration: .vsComputer(humanColor: .white, strength: .learning))
+        _ = viewModel.attemptMove(from: TestPosition.square("e2"), to: TestPosition.square("e4"))
+        viewModel.undo()
+
+        try? await Task.sleep(for: .milliseconds(400))
+
+        #expect(viewModel.game.playedMoves.isEmpty)
+        #expect(viewModel.boardState.piece(at: TestPosition.square("e2"))?.type == .pawn)
+        #expect(!viewModel.isComputerThinking)
+    }
+
+    private func waitUntil(timeout: Duration = .seconds(3), condition: () -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now.advanced(by: timeout)
+        while ContinuousClock.now < deadline {
+            if condition() {
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(40))
+        }
+        return condition()
+    }
+
     private func playFoolMate(on viewModel: GameViewModel) {
         let taps = ["f2", "f3", "e7", "e5", "g2", "g4", "d8", "h4"]
         for square in taps {

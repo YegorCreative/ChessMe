@@ -91,6 +91,113 @@ struct AcademySessionTests {
         #expect(result.teachingMessage == "Bishops don’t go straight. They travel on the diagonal.")
     }
 
+    @Test func everyAuthoredLessonCanBeFinished() {
+        for lesson in LessonCatalog.learnThePieces.authoredLessons {
+            let session = makeSession(lesson)
+            var stepsTaken = 0
+            while !session.isLessonComplete {
+                stepsTaken += 1
+                #expect(stepsTaken <= lesson.steps.count)
+                let step = session.currentStep
+                let destination = firstGoal(of: step, in: session.state)
+                let result = session.attemptMove(from: step.movablePiece, to: destination)
+                #expect(result.isCorrect)
+                session.advance()
+            }
+            #expect(session.isLessonComplete)
+        }
+
+        #expect(LessonCatalog.learnThePieces.authoredLessons.count == 12)
+    }
+
+    @Test func openingLessonsCanBeFinished() {
+        for lesson in LessonCatalog.howToStart.authoredLessons {
+            let session = makeSession(lesson)
+            var stepsTaken = 0
+            while !session.isLessonComplete {
+                stepsTaken += 1
+                #expect(stepsTaken <= lesson.steps.count)
+                let step = session.currentStep
+                let destination = firstGoal(of: step, in: session.state)
+                let result = session.attemptMove(from: step.movablePiece, to: destination)
+                #expect(result.isCorrect)
+                session.advance()
+            }
+            #expect(session.isLessonComplete)
+        }
+
+        #expect(LessonCatalog.howToStart.authoredLessons.count == 6)
+    }
+
+    @Test func aShortPawnPushDoesNotClaimTheCenter() {
+        let session = makeSession(LessonCatalog.openingCenter)
+        let result = session.attemptMove(from: TestPosition.square("e2"), to: TestPosition.square("e3"))
+        #expect(result.teachingMessage == "One square is quiet. Two squares claims the center.")
+        #expect(!session.didSucceed)
+    }
+
+    @Test func theEarlyKnightBelongsOnF3() {
+        let session = makeSession(LessonCatalog.openingKnights)
+        let result = session.attemptMove(from: TestPosition.square("g1"), to: TestPosition.square("h3"))
+        #expect(result.teachingMessage == "Toward the center. f3 watches e5. The rim does not.")
+    }
+
+    @Test func promotionBecomesAQueen() {
+        let session = makeSession(LessonCatalog.promotion)
+        let destination = firstGoal(of: session.currentStep, in: session.state)
+        _ = session.attemptMove(from: session.currentStep.movablePiece, to: destination)
+        #expect(session.state.board.piece(at: destination)?.type == .queen)
+    }
+
+    @Test func castlingBringsTheRookAcross() {
+        let session = makeSession(LessonCatalog.castling)
+        _ = session.attemptMove(from: TestPosition.square("e1"), to: TestPosition.square("g1"))
+        #expect(session.didSucceed)
+        #expect(session.state.board.piece(at: TestPosition.square("g1"))?.type == .king)
+        #expect(session.state.board.piece(at: TestPosition.square("f1"))?.type == .rook)
+    }
+
+    @Test func enPassantRemovesThePawnThatPassed() {
+        let session = makeSession(LessonCatalog.enPassant)
+        _ = session.attemptMove(from: TestPosition.square("e5"), to: TestPosition.square("d6"))
+        #expect(session.didSucceed)
+        #expect(session.state.board.piece(at: TestPosition.square("d6"))?.type == .pawn)
+        #expect(session.state.board.piece(at: TestPosition.square("d5")) == nil)
+    }
+
+    @Test func stalemateIsTaughtInsteadOfAccepted() {
+        let session = makeSession(LessonCatalog.checkmate)
+        completeCurrent(session)
+        completeCurrent(session)
+        #expect(session.currentStep.id == "mate-not-stalemate")
+
+        let result = session.attemptMove(from: TestPosition.square("b6"), to: TestPosition.square("c7"))
+        #expect(result.teachingMessage == "That is stalemate. The king is not in check, so the game is a draw.")
+        #expect(!session.didSucceed)
+    }
+
+    @Test func pawnCannotCaptureStraightAhead() {
+        let session = makeSession(LessonCatalog.pawn)
+        completeCurrent(session)
+        completeCurrent(session)
+        completeCurrent(session)
+        #expect(session.currentStep.id == "pawn-capture")
+
+        let result = session.attemptMove(from: TestPosition.square("e4"), to: TestPosition.square("e5"))
+        #expect(result.teachingMessage == "Pawns capture diagonally, not straight ahead.")
+    }
+
+    @Test func protectedPawnIsNotAKingCapture() {
+        let session = makeSession(LessonCatalog.king)
+        completeCurrent(session)
+        completeCurrent(session)
+        completeCurrent(session)
+        #expect(session.currentStep.id == "king-protected")
+
+        let result = session.attemptMove(from: TestPosition.square("e4"), to: TestPosition.square("d5"))
+        #expect(result.teachingMessage == "That piece is protected. The king cannot take it.")
+    }
+
     @Test func knightSlidingMoveIsTaught() {
         let session = makeSession(LessonCatalog.knight)
         let result = session.attemptMove(

@@ -2,16 +2,50 @@ import SwiftUI
 
 @main
 struct ChessMeApp: App {
-    @StateObject private var academyProgress = AcademyProgressStore()
+    @StateObject private var academyProgress: AcademyProgressStore
+    @StateObject private var preferences: AppPreferences
+    @StateObject private var cloudSync: ChessCloudSync
+
+    init() {
+        let academyProgress = AcademyProgressStore()
+        let preferences = AppPreferences()
+        _academyProgress = StateObject(wrappedValue: academyProgress)
+        _preferences = StateObject(wrappedValue: preferences)
+        _cloudSync = StateObject(
+            wrappedValue: ChessCloudSync(
+                progress: academyProgress,
+                preferences: preferences,
+                cloud: ICloudKeyValueStore()
+            )
+        )
+    }
 
     var body: some Scene {
         WindowGroup {
-            NavigationStack {
-                root
-            }
-            .environmentObject(academyProgress)
-            .tint(.primary)
+            ChessRoot(preferences: preferences, academyProgress: academyProgress)
         }
+    }
+}
+
+private struct ChessRoot: View {
+    @ObservedObject var preferences: AppPreferences
+    @ObservedObject var academyProgress: AcademyProgressStore
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
+    var body: some View {
+        NavigationStack {
+            root
+        }
+        .environmentObject(academyProgress)
+        .environmentObject(preferences)
+        .environment(\.pieceTheme, preferences.pieceTheme)
+        .environment(\.chessHighContrast, preferences.highContrastBoard)
+        .environment(\.showBoardCoordinates, preferences.showCoordinates)
+        .environment(\.chessReduceMotion, systemReduceMotion || preferences.reduceMotion)
+        .environment(\.chessTextSize, preferences.textSize)
+        .dynamicTypeSize(preferences.textSize.dynamicTypeSize)
+        .environment(\.legibilityWeight, preferences.boldText ? .bold : nil)
+        .tint(ChessTheme.accent)
     }
 
     @ViewBuilder

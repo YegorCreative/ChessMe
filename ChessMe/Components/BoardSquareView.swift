@@ -3,13 +3,14 @@ import SwiftUI
 struct BoardSquareView: View {
     let square: BoardSquareDisplayModel
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.chessHighContrast) private var highContrast
 
     var body: some View {
         ZStack {
             Rectangle()
                 .fill(square.isLightSquare
-                    ? ChessTheme.lightSquare(for: colorScheme)
-                    : ChessTheme.darkSquare(for: colorScheme))
+                    ? ChessTheme.lightSquare(for: colorScheme, highContrast: highContrast)
+                    : ChessTheme.darkSquare(for: colorScheme, highContrast: highContrast))
 
             if square.isLastMove {
                 Rectangle()
@@ -36,14 +37,14 @@ struct BoardSquareView: View {
             if square.isLegalDestination {
                 Circle()
                     .fill(dotColor)
-                    .frame(width: 10, height: 10)
+                    .frame(width: 13, height: 13)
                     .allowsHitTesting(false)
             }
 
             if square.isCaptureDestination {
                 Circle()
-                    .strokeBorder(dotColor, lineWidth: 2.2)
-                    .padding(7)
+                    .strokeBorder(dotColor, lineWidth: 2.6)
+                    .padding(5)
                     .allowsHitTesting(false)
             }
         }

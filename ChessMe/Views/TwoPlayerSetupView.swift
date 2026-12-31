@@ -16,7 +16,7 @@ struct TwoPlayerSetupView: View {
                             .font(.largeTitle.weight(.semibold))
                         Text("One board. Two people.")
                             .font(.title3)
-                            .foregroundStyle(.secondary)
+                            .chessSupportingText()
                     }
                     .padding(.bottom, 4)
 
@@ -44,7 +44,7 @@ struct TwoPlayerSetupView: View {
                                                 .foregroundStyle(.primary)
                                             Text(option.summary)
                                                 .font(.subheadline)
-                                                .foregroundStyle(.secondary)
+                                                .chessSupportingText()
                                         }
                                         Spacer()
                                         if orientation == option {
@@ -93,6 +93,7 @@ struct TwoPlayerSetupView: View {
             HomeEntryCard(
                 title: "Pass & Play",
                 subtitle: "Best for iPhone.",
+                systemImage: "iphone",
                 footnote: mode == .passAndPlay ? "Selected" : nil,
                 showsChevron: false
             )
@@ -108,6 +109,7 @@ struct TwoPlayerSetupView: View {
             HomeEntryCard(
                 title: "Table Mode",
                 subtitle: "Designed especially for iPad.",
+                systemImage: "ipad",
                 footnote: mode == .table ? "Selected" : nil,
                 showsChevron: false
             )

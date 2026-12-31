@@ -3,25 +3,34 @@ import SwiftUI
 struct HomeEntryCard: View {
     let title: String
     let subtitle: String
+    var systemImage: String? = nil
     var footnote: String? = nil
     var showsChevron: Bool = true
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: 14) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(ChessTheme.accent)
+                    .frame(width: 36, height: 36)
+                    .background(ChessTheme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.headline)
-                    .foregroundStyle(.primary)
+                    .chessPrimaryText()
 
                 Text(subtitle)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .chessSupportingText()
                     .fixedSize(horizontal: false, vertical: true)
 
                 if let footnote {
                     Text(footnote)
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .font(.caption.weight(.medium))
+                        .chessSupportingText()
                 }
             }
 
@@ -30,7 +39,7 @@ struct HomeEntryCard: View {
             if showsChevron {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                    .chessSupportingText()
             }
         }
         .padding(.horizontal, 18)
@@ -49,7 +58,7 @@ struct HomeSectionLabel: View {
     var body: some View {
         Text(title)
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
+            .chessSupportingText()
             .textCase(.uppercase)
             .tracking(0.6)
             .frame(maxWidth: .infinity, alignment: .leading)

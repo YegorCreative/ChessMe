@@ -9,6 +9,7 @@ struct DrawOfferCard: View {
         VStack(spacing: 14) {
             Text(from == .white ? "White offers a draw" : "Black offers a draw")
                 .font(.headline)
+                .chessPrimaryText()
                 .multilineTextAlignment(.center)
 
             HStack(spacing: 12) {

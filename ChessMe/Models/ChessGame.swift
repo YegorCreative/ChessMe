@@ -7,6 +7,7 @@ nonisolated struct PlayedMove: Hashable, Codable, Sendable {
 }
 
 nonisolated struct ChessGame: Hashable, Sendable {
+    private let openingState: GameState
     private(set) var state: GameState
     private(set) var status: GameStatus
     private(set) var playedMoves: [PlayedMove]
@@ -14,6 +15,7 @@ nonisolated struct ChessGame: Hashable, Sendable {
     private(set) var pendingDrawOfferFrom: ChessPieceColor?
 
     init(state: GameState = .standard, engine: ChessEngine = ChessEngine()) {
+        self.openingState = state
         self.state = state
         self.playedMoves = []
         self.pendingDrawOfferFrom = nil
@@ -78,6 +80,20 @@ nonisolated struct ChessGame: Hashable, Sendable {
 
     mutating func declineDraw() {
         pendingDrawOfferFrom = nil
+    }
+
+    /// Replays the game from the opening position without the last `plies` moves.
+    mutating func takeBack(plies: Int, using engine: ChessEngine = ChessEngine()) {
+        guard plies > 0, !playedMoves.isEmpty else {
+            return
+        }
+
+        let kept = playedMoves.dropLast(min(plies, playedMoves.count))
+        var rebuilt = ChessGame(state: openingState, engine: engine)
+        for played in kept {
+            rebuilt.play(played.move, using: engine)
+        }
+        self = rebuilt
     }
 
     mutating func reset() {

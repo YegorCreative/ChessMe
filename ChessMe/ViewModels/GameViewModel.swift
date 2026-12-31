@@ -124,10 +124,20 @@ final class GameViewModel: ObservableObject {
     func playerName(for color: ChessPieceColor) -> String {
         switch configuration.participant(for: color) {
         case .human:
+            if configuration.mode == .vsComputer {
+                return "You"
+            }
             return color == .white ? "White" : "Black"
         case .computer:
             return "ChessMe"
         }
+    }
+
+    func playerDetail(for color: ChessPieceColor) -> String? {
+        guard configuration.mode == .vsComputer, configuration.participant(for: color) == .human else {
+            return nil
+        }
+        return color == .white ? "White" : "Black"
     }
 
     var isGameOver: Bool {
@@ -154,8 +164,20 @@ final class GameViewModel: ObservableObject {
         computerOpponent.isReady
     }
 
-    var canResignOrOfferDraw: Bool {
+    var canUndo: Bool {
+        !game.playedMoves.isEmpty && pendingPromotion == nil && game.pendingDrawOfferFrom == nil
+    }
+
+    var canResign: Bool {
         game.isActive && pendingPromotion == nil && game.pendingDrawOfferFrom == nil
+    }
+
+    var canOfferDraw: Bool {
+        canResign && isHumanTurn && !isComputerThinking
+    }
+
+    var canResignOrOfferDraw: Bool {
+        canResign
     }
 
     var drawOfferFrom: ChessPieceColor? {
@@ -245,19 +267,46 @@ final class GameViewModel: ObservableObject {
         apply(move)
     }
 
-    func resign() {
-        guard canResignOrOfferDraw else {
+    func undo() {
+        guard canUndo else {
             return
         }
 
+        computerJobID = UUID()
+        isComputerThinking = false
+        selectedPosition = nil
+        pendingPromotion = nil
+
+        var plies = 1
+        if configuration.mode == .vsComputer,
+           let last = game.playedMoves.last,
+           configuration.participant(for: last.color) == .computer
+        {
+            plies = 2
+        }
+
         var updated = game
-        updated.resign(by: game.currentTurn)
+        updated.takeBack(plies: plies, using: engine)
+        game = updated
+        scheduleComputerTurnIfNeeded()
+    }
+
+    func resign() {
+        guard canResign else {
+            return
+        }
+
+        let loser = configuration.mode == .vsComputer ? configuration.humanColor : game.currentTurn
+        var updated = game
+        updated.resign(by: loser)
         game = updated
         selectedPosition = nil
+        computerJobID = UUID()
+        isComputerThinking = false
     }
 
     func offerDraw() {
-        guard canResignOrOfferDraw else {
+        guard canOfferDraw else {
             return
         }
 
@@ -265,6 +314,7 @@ final class GameViewModel: ObservableObject {
         updated.offerDraw(from: game.currentTurn)
         game = updated
         selectedPosition = nil
+        scheduleComputerDrawResponseIfNeeded()
     }
 
     func acceptDraw() {
@@ -365,6 +415,33 @@ final class GameViewModel: ObservableObject {
         selectedPosition = nil
         pendingPromotion = nil
         scheduleComputerTurnIfNeeded()
+    }
+
+    private func scheduleComputerDrawResponseIfNeeded() {
+        guard let offer = game.pendingDrawOfferFrom,
+              configuration.participant(for: offer.nextTurn) == .computer
+        else {
+            return
+        }
+
+        let snapshot = game.state
+        let computerColor = offer.nextTurn
+        let opponent = computerOpponent
+        let job = computerJobID
+
+        Task.detached(priority: .userInitiated) {
+            let accept = opponent.acceptsDraw(in: snapshot, computerColor: computerColor)
+            await MainActor.run {
+                guard self.computerJobID == job, self.game.pendingDrawOfferFrom == offer else {
+                    return
+                }
+                if accept {
+                    self.acceptDraw()
+                } else {
+                    self.declineDraw()
+                }
+            }
+        }
     }
 
     private func scheduleComputerTurnIfNeeded() {

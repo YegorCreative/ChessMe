@@ -9,7 +9,8 @@ struct ChessBoardView: View {
     let onDrop: (ChessPosition, ChessPosition) -> BoardInteractionResult
     let onIllegal: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.chessReduceMotion) private var reduceMotion
+    @Environment(\.showBoardCoordinates) private var showCoordinates
     @Environment(\.colorScheme) private var colorScheme
     @State private var dragging: DragState?
 
@@ -53,6 +54,7 @@ struct ChessBoardView: View {
                             .strokeBorder(ChessTheme.frameStroke(for: colorScheme), lineWidth: 0.6)
                     }
                     .overlay(alignment: .leading) {
+                        if showCoordinates {
                         VStack(spacing: 0) {
                             Color.clear.frame(height: frameInset)
                             ForEach(displayedRanks, id: \.self) { rank in
@@ -63,8 +65,10 @@ struct ChessBoardView: View {
                             }
                             Color.clear.frame(height: frameInset)
                         }
+                        }
                     }
                     .overlay(alignment: .bottom) {
+                        if showCoordinates {
                         HStack(spacing: 0) {
                             Color.clear.frame(width: frameInset)
                             ForEach(displayedFiles, id: \.self) { file in
@@ -74,6 +78,7 @@ struct ChessBoardView: View {
                                     .frame(width: squareSize, height: frameInset)
                             }
                             Color.clear.frame(width: frameInset)
+                        }
                         }
                     }
                     .shadow(color: .black.opacity(colorScheme == .dark ? 0.42 : 0.07), radius: 12, y: 5)

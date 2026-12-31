@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.chessTextSize) private var textSize
 
     var body: some View {
         ZStack {
@@ -17,7 +18,8 @@ struct HomeView: View {
                         NavigationLink(destination: ComputerPlayView()) {
                             HomeEntryCard(
                                 title: "vs Computer",
-                                subtitle: "Play against ChessMe."
+                                subtitle: "A full game against ChessMe.",
+                                systemImage: "cpu"
                             )
                         }
                         .buttonStyle(.plain)
@@ -25,7 +27,8 @@ struct HomeView: View {
                         NavigationLink(destination: TwoPlayerSetupView()) {
                             HomeEntryCard(
                                 title: "Two Player",
-                                subtitle: "Play together on this device."
+                                subtitle: "Pass the phone, or sit across the table.",
+                                systemImage: "person.2"
                             )
                         }
                         .buttonStyle(.plain)
@@ -37,7 +40,8 @@ struct HomeView: View {
                         NavigationLink(destination: AcademyPathwayView()) {
                             HomeEntryCard(
                                 title: "ChessAcademy",
-                                subtitle: "Learn chess one idea at a time."
+                                subtitle: "The pieces, then how a game starts.",
+                                systemImage: "text.book.closed"
                             )
                         }
                         .buttonStyle(.plain)
@@ -51,17 +55,27 @@ struct HomeView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    AppearanceSettingsView()
+                } label: {
+                    Image(systemName: "slider.horizontal.3")
+                }
+                .accessibilityLabel("Appearance and accessibility")
+            }
+        }
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("ChessMe")
-                .font(.system(size: horizontalSizeClass == .regular ? 52 : 44, weight: .semibold, design: .serif))
+                .font(.system(size: (horizontalSizeClass == .regular ? 52 : 44) * textSize.titleScale, weight: .semibold, design: .serif))
                 .foregroundStyle(.primary)
 
             Text("Play. Learn. Improve.")
                 .font(.title3)
-                .foregroundStyle(.secondary)
+                .chessSupportingText()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 8)

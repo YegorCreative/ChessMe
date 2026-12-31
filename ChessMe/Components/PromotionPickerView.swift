@@ -8,7 +8,7 @@ struct PromotionPickerView: View {
         VStack(spacing: 10) {
             Text("Promote")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
+                .chessPrimaryText()
 
             HStack(spacing: 8) {
                 ForEach(ChessPieceType.promotionTypes, id: \.self) { type in
@@ -19,7 +19,8 @@ struct PromotionPickerView: View {
                             ChessPieceView(type: type, color: color)
                                 .frame(width: 36, height: 46)
                             Text(type.displayName)
-                                .font(.caption2.weight(.medium))
+                                .font(.caption2.weight(.semibold))
+                                .chessPrimaryText()
                         }
                         .frame(width: 64, height: 72)
                     }

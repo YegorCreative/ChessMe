@@ -193,6 +193,31 @@ struct GameLifecycleTests {
         #expect(game.currentTurn == .black)
     }
 
+    @Test func takeBackRestoresThePreviousPosition() {
+        var game = ChessGame()
+        game.play("e2", "e4")
+        game.play("e7", "e5")
+
+        game.takeBack(plies: 1)
+
+        #expect(game.playedMoves.map(\.san) == ["e4"])
+        #expect(game.currentTurn == .black)
+        #expect(game.state.board.piece(at: TestPosition.square("e5")) == nil)
+        #expect(game.state.board.piece(at: TestPosition.square("e4"))?.type == .pawn)
+        #expect(game.isActive)
+    }
+
+    @Test func takeBackToTheOpeningClearsTheRecord() {
+        var game = ChessGame()
+        game.play("e2", "e4")
+        game.takeBack(plies: 1)
+
+        #expect(game.playedMoves.isEmpty)
+        #expect(game.currentTurn == .white)
+        #expect(game.state.castlingRights == .all)
+        #expect(game.state.board.piece(at: TestPosition.square("e2"))?.type == .pawn)
+    }
+
     @Test func resetRestoresAStandardGame() {
         var game = ChessGame()
         game.play("e2", "e4")

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ComputerPlayView: View {
     @State private var strength: ComputerStrength = .casual
+    @State private var humanColor: ChessPieceColor = .white
 
     var body: some View {
         ZStack {
@@ -14,7 +15,16 @@ struct ComputerPlayView: View {
                             .font(.largeTitle.weight(.semibold))
                         Text("Play against ChessMe.")
                             .font(.title3)
-                            .foregroundStyle(.secondary)
+                            .chessSupportingText()
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        HomeSectionLabel(title: "You play")
+
+                        HStack(spacing: 10) {
+                            colorButton(.white, title: "White")
+                            colorButton(.black, title: "Black")
+                        }
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
@@ -31,7 +41,7 @@ struct ComputerPlayView: View {
                                             .foregroundStyle(.primary)
                                         Text(option.summary)
                                             .font(.subheadline)
-                                            .foregroundStyle(.secondary)
+                                            .chessSupportingText()
                                     }
                                     Spacer()
                                     if strength == option {
@@ -43,29 +53,31 @@ struct ComputerPlayView: View {
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 12)
                                 .chessGlassInteractive(cornerRadius: 18)
+                                .chessSelectionStroke(isSelected: strength == option, cornerRadius: 18)
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(strength == option ? .isSelected : [])
                         }
                     }
 
-                    Text(ComputerPlayAvailability.shortReason)
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 4)
+                    NavigationLink {
+                        GameView(
+                            configuration: .vsComputer(humanColor: humanColor, strength: strength)
+                        )
+                    } label: {
+                        Text("Play")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.glass)
+                    .controlSize(.large)
+                    .accessibilityLabel("Play \(humanColor == .white ? "White" : "Black") against \(strength.title)")
 
                     Text(ComputerPlayAvailability.reason)
                         .font(.footnote)
-                        .foregroundStyle(.tertiary)
+                        .chessSupportingText()
                         .fixedSize(horizontal: false, vertical: true)
-
-                    Button("Play") {}
-                        .buttonStyle(.glass)
-                        .controlSize(.large)
-                        .disabled(true)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityLabel("Play is unavailable until Stockfish is integrated")
                 }
                 .padding(24)
                 .frame(maxWidth: 560)
@@ -73,5 +85,29 @@ struct ComputerPlayView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func colorButton(_ color: ChessPieceColor, title: String) -> some View {
+        Button {
+            humanColor = color
+        } label: {
+            HStack {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                Spacer()
+                if humanColor == color {
+                    Image(systemName: "checkmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(ChessTheme.accent)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .chessGlassInteractive(cornerRadius: 18)
+            .chessSelectionStroke(isSelected: humanColor == color, cornerRadius: 18)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(humanColor == color ? .isSelected : [])
     }
 }

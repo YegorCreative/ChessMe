@@ -8,13 +8,13 @@ struct GameOverCard: View {
     var body: some View {
         VStack(spacing: 14) {
             Text(status.resultTitle)
-                .font(.title2.weight(.semibold))
+                .font(.system(.title2, design: .serif).weight(.semibold))
                 .foregroundStyle(.primary)
 
             if let detail = status.resultDetail {
                 Text(detail)
                     .font(.headline)
-                    .foregroundStyle(.secondary)
+                    .chessSupportingText()
             }
 
             Button("New Game", action: onNewGame)

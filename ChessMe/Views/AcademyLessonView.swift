@@ -13,7 +13,7 @@ private struct AcademyLessonBoard: View {
     let lesson: ChessLesson
 
     @StateObject private var session: AcademySession
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.chessReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dismiss) private var dismiss
@@ -124,7 +124,7 @@ private struct AcademyLessonBoard: View {
 
             Text(session.currentStep.coaching)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .chessSupportingText()
                 .fixedSize(horizontal: false, vertical: true)
 
             if let feedback = session.feedback {
@@ -135,7 +135,7 @@ private struct AcademyLessonBoard: View {
             } else if let hint = session.currentHintText {
                 Text(hint)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .chessSupportingText()
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -150,7 +150,7 @@ private struct AcademyLessonBoard: View {
         HStack(spacing: 10) {
             Text("\(session.stepIndex + 1) of \(session.stepCount)")
                 .font(.subheadline.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .chessSupportingText()
                 .accessibilityLabel("Step \(session.stepIndex + 1) of \(session.stepCount)")
 
             Spacer()
@@ -183,7 +183,7 @@ private struct AcademyLessonBoard: View {
 
             Text("That’s the whole idea. Next, whenever you’re ready.")
                 .font(.body)
-                .foregroundStyle(.secondary)
+                .chessSupportingText()
                 .multilineTextAlignment(.center)
 
             Button("Back to the path") {

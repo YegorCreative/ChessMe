@@ -117,6 +117,19 @@ nonisolated enum ComputerStrength: String, CaseIterable, Identifiable, Sendable 
         }
     }
 
+    var searchProfile: ChessSearch.Profile {
+        switch self {
+        case .learning:
+            return ChessSearch.Profile(maxDepth: 2, timeLimit: .milliseconds(250), tolerance: 90)
+        case .casual:
+            return ChessSearch.Profile(maxDepth: 3, timeLimit: .milliseconds(600), tolerance: 35)
+        case .challenging:
+            return ChessSearch.Profile(maxDepth: 4, timeLimit: .milliseconds(1200), tolerance: 10)
+        case .expert:
+            return ChessSearch.Profile(maxDepth: 5, timeLimit: .milliseconds(2000), tolerance: 0)
+        }
+    }
+
     /// Intended Stockfish Skill Level (0...20) once the engine is integrated.
     var intendedSkillLevel: Int {
         switch self {
