@@ -544,7 +544,14 @@ struct GameView: View {
 
     private func gameTools(showsFullPlayback: Bool) -> some View {
         VStack(spacing: showsFullPlayback ? 8 : 6) {
-            if viewModel.isReviewing {
+            // Both rows stay in the layout at all times (one is faded out), so
+            // entering or leaving review never changes the tools' height and the
+            // board does not shift.
+            ZStack {
+                liveTools(includesReviewButton: !showsFullPlayback)
+                    .opacity(viewModel.isReviewing ? 0 : 1)
+                    .allowsHitTesting(!viewModel.isReviewing)
+                    .accessibilityHidden(viewModel.isReviewing)
                 HStack(spacing: 8) {
                     MovePlaybackBanner(viewModel: viewModel, compact: !showsFullPlayback)
                     MoveRecordView(
@@ -556,12 +563,14 @@ struct GameView: View {
                     .frame(width: 48)
                 }
                 .frame(maxWidth: .infinity)
-            } else {
-                liveTools(includesReviewButton: !showsFullPlayback)
+                .opacity(viewModel.isReviewing ? 1 : 0)
+                .allowsHitTesting(viewModel.isReviewing)
+                .accessibilityHidden(!viewModel.isReviewing)
             }
-            if showsFullPlayback || viewModel.isReviewing {
-                MovePlaybackControls(viewModel: viewModel, compact: !showsFullPlayback)
-            }
+            MovePlaybackControls(viewModel: viewModel, compact: !showsFullPlayback)
+                .opacity(showsFullPlayback || viewModel.isReviewing ? 1 : 0)
+                .allowsHitTesting(showsFullPlayback || viewModel.isReviewing)
+                .accessibilityHidden(!(showsFullPlayback || viewModel.isReviewing))
         }
         .frame(maxWidth: .infinity)
     }

@@ -36,22 +36,28 @@ struct PlayerBarView: View {
                     .font(isCompact ? .subheadline.weight(.semibold) : .system(.headline, design: .rounded))
                     .chessPrimaryText()
                     .lineLimit(1)
-                if !isCompact, let statusText {
-                    Text(statusText)
+                if !isCompact {
+                    // Always reserve the status line so "Thinking" / "To move"
+                    // appearing or disappearing never changes the card height.
+                    Text(statusText ?? " ")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(active ? ChessTheme.accent : ChessTheme.supportingInk(for: colorScheme))
                         .lineLimit(1)
+                        .opacity(statusText == nil ? 0 : 1)
+                        .accessibilityHidden(statusText == nil)
                 }
             }
             .layoutPriority(2)
 
             Spacer(minLength: 4)
 
-            if isThinking {
-                ProgressView()
-                    .controlSize(.small)
-                    .tint(.white)
-            }
+            // Kept in the layout at all times (only faded) so the spinner
+            // cannot change the card's size while the computer thinks.
+            ProgressView()
+                .controlSize(.small)
+                .tint(.white)
+                .opacity(isThinking ? 1 : 0)
+                .accessibilityHidden(!isThinking)
 
             if !captured.isEmpty || materialAdvantage > 0 {
                 HStack(spacing: 0) {

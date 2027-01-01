@@ -17,6 +17,8 @@ struct ChessBoardView: View {
     private var colorScheme: ColorScheme { systemScheme ?? environmentScheme }
     @Environment(\.boardTheme) private var boardTheme
     @State private var dragging: DragState?
+    /// True once the finger has moved far enough for this touch to count as a drag.
+    @State private var dragIsActive = false
 
     private struct DragState {
         let pieceID: UUID
@@ -110,32 +112,45 @@ struct ChessBoardView: View {
     private func pieceLayer(squareSize: CGFloat, playable: CGFloat) -> some View {
         ZStack {
             ForEach(pieces) { piece in
-                if dragging?.pieceID != piece.id {
-                    pieceView(piece, squareSize: squareSize)
-                        .position(piecePoint(piece.position, squareSize: squareSize))
-                        .transition(.opacity)
-                }
-            }
-
-            if let dragging,
-               let piece = pieces.first(where: { $0.id == dragging.pieceID })
-            {
+                // Keep the piece on its square while it is merely selected (legal-move
+                // dots showing). Hide the original only while it is actively being
+                // dragged and its drag ghost is on screen.
                 pieceView(piece, squareSize: squareSize)
                     .position(piecePoint(piece.position, squareSize: squareSize))
-                    .offset(dragging.translation)
+                    .opacity(isHiddenUnderDragGhost(piece) ? 0 : 1)
+                    .transition(.opacity)
+            }
+
+            if let ghost = dragGhostPiece {
+                pieceView(ghost, squareSize: squareSize, isGhost: true)
+                    .position(piecePoint(ghost.position, squareSize: squareSize))
+                    .offset(dragging?.translation ?? .zero)
                     .zIndex(10)
+                    .allowsHitTesting(false)
             }
         }
         .animation(pieceAnimation, value: pieces.map(\.position))
     }
 
-    private func pieceView(_ piece: PlacedPiece, squareSize: CGFloat) -> some View {
+    /// The piece being dragged, only while the drag is active and that piece is still on the board.
+    private var dragGhostPiece: PlacedPiece? {
+        guard dragIsActive, let dragging else { return nil }
+        return pieces.first(where: { $0.id == dragging.pieceID })
+    }
+
+    private func isHiddenUnderDragGhost(_ piece: PlacedPiece) -> Bool {
+        guard let ghost = dragGhostPiece else { return false }
+        return ghost.id == piece.id
+    }
+
+    private func pieceView(_ piece: PlacedPiece, squareSize: CGFloat, isGhost: Bool = false) -> some View {
         ChessPieceView(type: piece.type, color: piece.color)
             .frame(width: squareSize * 0.94, height: squareSize * 0.94)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
+                        guard !isGhost else { return }
                         let distance = hypot(value.translation.width, value.translation.height)
                         guard distance >= 8, !isReadOnly else { return }
 
@@ -146,16 +161,20 @@ struct ChessBoardView: View {
                                 origin: piece.position,
                                 translation: value.translation
                             )
+                            dragIsActive = true
                         } else if var current = dragging, current.pieceID == piece.id {
                             current.translation = value.translation
                             dragging = current
+                            dragIsActive = true
                         }
                     }
                     .onEnded { value in
+                        guard !isGhost else { return }
                         let translation = value.translation
                         let distance = hypot(translation.width, translation.height)
-                        let wasDragging = dragging != nil
+                        let wasDragging = dragIsActive && dragging != nil
                         dragging = nil
+                        dragIsActive = false
                         guard !isReadOnly else { return }
                         if wasDragging {
                             finishDrag(from: piece.position, translation: translation, squareSize: squareSize)
@@ -169,6 +188,7 @@ struct ChessBoardView: View {
     private func finishDrag(from origin: ChessPosition, translation: CGSize, squareSize: CGFloat) {
         let destination = destinationSquare(from: origin, translation: translation, squareSize: squareSize)
         dragging = nil
+        dragIsActive = false
 
         guard let destination else {
             onIllegal()
